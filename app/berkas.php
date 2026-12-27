@@ -82,7 +82,7 @@ function buat_thumb(string $f, array $info, string $tujuan): void
 {
     $lompat = $info['jenis'] === 'video' && $info['durasi'] > 1 ? ['-ss', '1'] : [];
     $hasil = jalankan(['ffmpeg', '-v', 'error', '-y', ...$lompat, '-f', $info['pembaca'], '-i', $f, '-frames:v', '1', '-update', '1',
-        '-vf', 'scale=320:320:force_original_aspect_ratio=decrease,format=yuvj420p', '-q:v', '4', '-f', 'image2', $tujuan], 30);
+        '-vf', 'scale=640:640:force_original_aspect_ratio=decrease,format=yuvj420p', '-q:v', '4', '-f', 'image2', $tujuan], 30);
     if ($hasil === null || !is_file($tujuan) || !filesize($tujuan)) throw new DomainException('file ini rusak atau tidak bisa dibuka.');
 }
 

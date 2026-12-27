@@ -11,6 +11,8 @@ Ubah TV Android menjadi papan promo digital. Unggah video dan gambar dari HP, da
 ![JavaScript](https://img.shields.io/badge/JavaScript-tanpa_framework-F7DF1E?logo=javascript&logoColor=black)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-34A853?logo=android&logoColor=white)
 
+**[⬇️ Unduh aplikasi Android (APK)](https://github.com/NanangMrk/kiosk-mrk/releases/latest/download/kiosk-mrk.apk)**
+
 **Isi:** [Fitur](#fitur) · [Tampilan](#tampilan) · [Cara kerja](#cara-kerja) · [Teknologi](#teknologi) · [Pasang di Ubuntu/Debian](#pasang-di-ubuntu-atau-debian) · [Pasang di CasaOS](#pasang-di-casaos) · [Sambungkan TV](#sambungkan-tv) · [Akses internet](#buka-dari-internet-dengan-cloudflare-tunnel) · [Aplikasi Android](#aplikasi-android) · [Struktur](#struktur-proyek) · [Batasan](#batasan)
 
 ## Fitur
@@ -209,11 +211,18 @@ Yang perlu diingat: siapa pun yang tahu link-nya bisa melihat isi yang tayang da
 
 Mengatur Kiosk MRK dari HP, untuk Android 8 ke atas.
 
-1. Perbarui server ke versi terbaru.
-2. Buka aplikasi, lalu isi **link server**: domain tunnel seperti `kiosk.domainanda.com`, atau IP seperti `192.168.1.14:8001` saat di WiFi yang sama.
-3. Isi username dan password yang sama dengan dashboard, lalu tekan **Masuk**.
+**[⬇️ Unduh kiosk-mrk.apk](https://github.com/NanangMrk/kiosk-mrk/releases/latest/download/kiosk-mrk.apk)** (kurang dari 1 MB) · [Semua versi](https://github.com/NanangMrk/kiosk-mrk/releases)
+
+Aplikasi ini hanya pengatur. Servernya harus sudah dipasang dulu, lewat [skrip](#pasang-di-ubuntu-atau-debian) atau [CasaOS](#pasang-di-casaos).
+
+1. Buka link unduhan di atas dari HP, lalu buka file yang terunduh.
+2. Kalau Android bertanya, izinkan browser **memasang aplikasi dari sumber ini**. Pertanyaan itu muncul karena aplikasinya tidak lewat Play Store.
+3. Buka aplikasi, lalu isi **link server**: domain tunnel seperti `kiosk.domainanda.com`, atau IP seperti `192.168.1.14:8001` saat di WiFi yang sama.
+4. Isi username dan password yang sama dengan dashboard, lalu tekan **Masuk**.
 
 Aplikasi tetap masuk sampai Anda menekan **Keluar** di halaman **Akun**. Yang disimpan di HP hanya token, bukan password. Mengganti password mengeluarkan HP lain.
+
+Untuk memperbarui, unduh dan pasang versi baru di atas yang lama. Login tidak hilang.
 
 <details>
 <summary><b>Membangun APK sendiri</b></summary>

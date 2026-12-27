@@ -160,7 +160,8 @@ function simpan_pilihan_tv(int $id, ?array $tv): void
     foreach ($tv ?? [] as $satu) q('INSERT INTO isi_tv VALUES (?, ?)', [$id, $satu]);
 }
 
-function unggah(): void
+/** Mengembalikan isi yang baru disimpan, atau null selama video besar belum lengkap. */
+function unggah(): ?array
 {
     $tv = pilihan_tv();
     $f = $_FILES['file'] ?? null;
@@ -172,13 +173,12 @@ function unggah(): void
     $tambahan = stat($f['tmp_name'])['dev'] === stat(DATA_DIR)['dev'] ? 0 : $f['size'];
     if (disk_free_space(DATA_DIR) - $tambahan < SISA_RUANG) throw new DomainException('ruang penyimpanan server hampir penuh. Hapus isi yang tidak dipakai, lalu coba lagi.');
 
-    if (str_in('kunci') === '') simpan_unggahan($f['tmp_name'], $f['name'], $tv);
-    elseif ($utuh = sambung_bagian($f['tmp_name'])) {
-        try {
-            simpan_unggahan($utuh, $f['name'], $tv);
-        } finally {
-            unlink($utuh);
-        }
+    if (str_in('kunci') === '') return simpan_unggahan($f['tmp_name'], $f['name'], $tv);
+    if (!$utuh = sambung_bagian($f['tmp_name'])) return null;
+    try {
+        return simpan_unggahan($utuh, $f['name'], $tv);
+    } finally {
+        unlink($utuh);
     }
 }
 
@@ -206,7 +206,7 @@ function sambung_bagian(string $bagian): ?string
     return filesize($utuh) === $total ? $utuh : null;
 }
 
-function simpan_unggahan(string $file, string $namaAsli, ?array $tv): void
+function simpan_unggahan(string $file, string $namaAsli, ?array $tv): array
 {
     $info = periksa_file($file);
     $nama = bin2hex(random_bytes(16)) . ".$info[ext]";
@@ -225,6 +225,7 @@ function simpan_unggahan(string $file, string $namaAsli, ?array $tv): void
                 [$judul, $info['jenis'], $nama, $thumb, $info['durasi']]);
             simpan_pilihan_tv((int) db()->lastInsertId(), $tv);
         });
+        return ['judul' => $judul, 'jenis' => $info['jenis'], 'file' => $nama, 'thumb' => $thumb];
     } catch (Throwable $e) {
         @unlink("$folder/$nama");
         @unlink("$folder/$thumb");
@@ -355,7 +356,6 @@ function handle(string $action): string
 {
     $id = (int) str_in('id');
     switch ($action) {
-        case 'unggah': unggah(); return 'Tersimpan.';
         case 'isi_simpan': ubah(fn() => simpan_isi($id)); return 'Tersimpan.';
         case 'isi_aktif': ubah(fn() => q('UPDATE isi SET is_active = ? WHERE id = ?', [(int) (str_in('aktif') === '1'), $id])); return 'Tersimpan.';
         case 'isi_naik': ubah(fn() => geser_isi($id, -1)); return 'Urutan diubah.';
@@ -418,14 +418,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = '';
     } else {
         try {
-            $msg = handle($action);
+            if ($action === 'unggah') [$isi, $msg] = [unggah(), 'Tersimpan.'];
+            else $msg = handle($action);
             $ok = true;
         } catch (DomainException $e) {
             $msg = 'Belum tersimpan: ' . $e->getMessage();
         }
     }
     if (isset($_GET['unggah'])) { // dikirim dashboard.js satu file per permintaan
-        json(['ok' => $ok, 'pesan' => $msg]);
+        json(['ok' => $ok, 'pesan' => $msg, 'isi' => $isi ?? null]);
         exit;
     }
     $_SESSION['flash'] = [$ok, $msg];

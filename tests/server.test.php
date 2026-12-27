@@ -266,8 +266,10 @@ $potong = function (string $kunci, int $mulai, int $panjang, ?int $total = null)
 };
 $n = count(baris('SELECT id FROM isi'));
 $kunci = str_repeat('ab', 16);
-cek($potong($kunci, 0, 9000)['ok'] && count(baris('SELECT id FROM isi')) === $n, 'bagian pertama belum disimpan sebagai isi');
-cek($potong($kunci, 9000, PHP_INT_MAX)['ok'] && baris('SELECT judul FROM isi ORDER BY id DESC')[0]['judul'] === 'Besar' && count(baris('SELECT id FROM isi')) === $n + 1, 'bagian terakhir');
+$awal = $potong($kunci, 0, 9000);
+cek($awal['ok'] && $awal['isi'] === null && count(baris('SELECT id FROM isi')) === $n, 'bagian pertama belum disimpan sebagai isi');
+$akhir = $potong($kunci, 9000, PHP_INT_MAX);
+cek($akhir['ok'] && $akhir['isi'] === baris('SELECT judul, jenis, file, thumb FROM isi ORDER BY id DESC LIMIT 1')[0] && baris('SELECT judul FROM isi ORDER BY id DESC')[0]['judul'] === 'Besar' && count(baris('SELECT id FROM isi')) === $n + 1, 'bagian terakhir');
 $potong($kunci, 0, 9000);
 cek(!$potong($kunci, 9500, 100)['ok'] && !$potong('../../kiosk.db', 0, 100)['ok'] && !$potong($kunci, 0, 100, 300 << 20)['ok'], 'bagian yang salah ditolak');
 cek(!glob("$D/tmp/*"), 'sisa bagian dihapus');

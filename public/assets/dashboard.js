@@ -10,9 +10,36 @@ document.addEventListener('click', ev => {
       panel.addEventListener('close', () => { layar.src = 'about:blank'; }, { once: true });
     }
   }
+  const lihat = ev.target.closest('a[data-lihat]');
+  if (lihat) {
+    ev.preventDefault();
+    const panel = document.getElementById('lihat'), video = lihat.classList.contains('video');
+    const media = document.createElement(video ? 'video' : 'img');
+    if (video) Object.assign(media, { controls: true, autoplay: true, playsInline: true, poster: lihat.querySelector('img').src });
+    else media.alt = lihat.dataset.lihat;
+    media.src = lihat.href;
+    panel.querySelector('h2').textContent = lihat.dataset.lihat;
+    panel.querySelector('div').replaceChildren(media);
+    panel.addEventListener('close', () => { if (video) media.pause(); media.remove(); }, { once: true });
+    panel.showModal();
+  }
   if (tombol && 'tutup' in tombol.dataset) tombol.closest('dialog').close();
   if (tombol?.dataset.tanya && !confirm(tombol.dataset.tanya)) ev.preventDefault();
 });
+
+/** Pratinjau isi yang baru diunggah. Diketuk membuka panel yang sama dengan halaman Isi. */
+function bingkai({ judul, jenis, file, thumb }) {
+  const a = document.createElement('a'), img = document.createElement('img');
+  a.className = `bingkai ${jenis}`;
+  a.href = `/uploads/${file}`;
+  a.dataset.lihat = judul;
+  a.setAttribute('aria-label', `Lihat ${judul}`);
+  a.style.setProperty('--gambar', `url(/uploads/${thumb})`);
+  img.src = `/uploads/${thumb}`;
+  img.alt = '';
+  a.append(img);
+  return a;
+}
 
 /** Gambar yang sisi terpanjangnya lebih dari 1920 px dikecilkan di HP; yang tidak bisa dibaca dikirim apa adanya dan ditolak server. */
 async function kecilkan(file) {
@@ -153,6 +180,7 @@ if (form) {
     const isian = new FormData(form); // pilihan TV saat file dipilih berlaku untuk semua file ini
     input.disabled = berjalan = true;
     for (const { file, li, bar, ket } of antrean) {
+      li.scrollIntoView({ block: 'nearest' });
       const siap = await kecilkan(file);
       const batas = file.type.startsWith('image/') ? 10 : 200;
       const hasil = siap.size > batas * MB
@@ -162,8 +190,12 @@ if (form) {
           ket.textContent = n < 1 ? `Mengunggah ${Math.floor(n * 100)}%` : 'Memeriksa file…';
         });
       ket.textContent = hasil.ok ? 'Tersimpan dan langsung aktif.' : hasil.pesan;
-      li.classList.add(hasil.ok ? 'baik' : 'buruk');
-      if (hasil.ok) bar.value = 1; else bar.remove();
+      bar.remove();
+      if (hasil.ok) {
+        ket.className = 'status baik';
+        li.prepend(bingkai(hasil.isi));
+        li.scrollIntoView({ block: 'nearest' });
+      } else li.classList.add('buruk');
     }
     input.disabled = berjalan = false;
     input.value = '';

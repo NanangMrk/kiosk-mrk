@@ -162,7 +162,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
   <section class="kartu panel lebar panel-isi"><h2>Urutan tayang</h2><a href="/dashboard?hal=isi">Kelola isi</a>
     <?php if (!$tayang): ?><p class="bantu">Belum ada isi yang tayang.</p><?php endif ?>
     <ul><?php foreach (array_slice($tayang, 0, 6) as $i): ?>
-      <li><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"><div><strong><?= e($i['judul']) ?></strong><span><?= lama_tayang($i) ?></span></div>
+      <li><span class="bingkai" style="--gambar: url(/uploads/<?= e($i['thumb']) ?>)"><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"></span><div><strong><?= e($i['judul']) ?></strong><span><?= lama_tayang($i) ?></span></div>
         <span><?= e(tujuan_tv($i, $tvs)) ?></span></li>
     <?php endforeach ?></ul>
   </section>
@@ -302,7 +302,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
   <ul class="daftar baris">
     <?php foreach ($tampil as $n => $i): $status = status_isi($i, $hariIni); ?>
     <li class="kartu">
-      <a href="/uploads/<?= e($i['file']) ?>" target="_blank" aria-label="Lihat <?= e($i['judul']) ?>"><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"></a>
+      <a class="bingkai <?= $i['jenis'] ?>" style="--gambar: url(/uploads/<?= e($i['thumb']) ?>)" href="/uploads/<?= e($i['file']) ?>" data-lihat="<?= e($i['judul']) ?>" aria-label="Lihat <?= e($i['judul']) ?>"><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"></a>
       <div class="rincian">
         <strong><?= e($i['judul']) ?></strong>
         <span><?= lama_tayang($i) ?></span>
@@ -345,6 +345,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
   <a href="/dashboard?hal=<?= $k ?>" class="<?= $k === 'posisi' ? 'lebar' : ($k === 'layar' && $hal === 'posisi' ? 'induk' : '') ?>" <?= $k === $hal ? 'aria-current="page"' : '' ?>><?= ikon($k) ?><span><?= $label ?></span></a>
   <?php endforeach ?>
 </div></nav>
+<dialog id="lihat" aria-labelledby="lihat-judul"><h2 id="lihat-judul"></h2><div></div><button type="button" data-tutup>Tutup</button></dialog>
 <?php endif ?>
 <script src="<?= asset('dashboard.js') ?>"></script>
 </body>
