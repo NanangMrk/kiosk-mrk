@@ -86,7 +86,7 @@ jobs:
             for i in $(seq 20); do [ "$(docker inspect -f '{{.RestartCount}}' kiosk-mrk)" -gt "$n" ] && break; sleep 1; done
             [ "$(docker inspect -f '{{.RestartCount}}' kiosk-mrk)" -gt "$n" ]; sleep 2; sehat; masuk
           done
-          time docker stop kiosk-mrk
+          mulai=$(date +%s); docker stop kiosk-mrk; [ $(($(date +%s) - mulai)) -lt 6 ]
       - name: Port lain
         run: |
           . /tmp/alat.sh

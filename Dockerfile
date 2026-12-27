@@ -12,4 +12,6 @@ RUN cp scripts/php-fpm.conf /usr/local/etc/php-fpm.d/kiosk-mrk.conf
 ENV PORT=8001
 VOLUME /var/www/kiosk-mrk/data
 HEALTHCHECK --start-period=20s CMD wget -q -O /dev/null "http://127.0.0.1:$PORT/health"
+# Image PHP memakai SIGQUIT, sedangkan kontainer.sh menunggu SIGTERM.
+STOPSIGNAL SIGTERM
 CMD ["sh", "scripts/kontainer.sh"]
