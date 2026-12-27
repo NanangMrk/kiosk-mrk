@@ -374,12 +374,14 @@ Gaya sesuai bagian 6.1, Beranda, pencarian, ikon, dan pratinjau.
 ### Fase 4: pemasangan dan TV otomatis
 Pemasang satu perintah, layanan pembuka TV, dan README.
 
-- [ ] Pemasangan baru berhasil di Debian 12 dan Ubuntu 24.04
-- [ ] Menjalankan pemasang lagi memperbarui program tanpa menghapus `data/`
+- [x] Pemasangan baru berhasil di Debian 12 dan Ubuntu 24.04
+- [x] Menjalankan pemasang lagi memperbarui program tanpa menghapus `data/`
 - [ ] TV membuka layar yang benar saat dinyalakan, termasuk setelah listrik padam
 - [ ] Berjalan 24 jam tanpa macet di TV sungguhan
 
 **Sebagian dikerjakan lebih dulu, 27 Desember 2026, atas permintaan pemilik proyek:** pencari TV, kolom IP, status TV, tombol buka, dan layanan pembuka lewat `adb` (`app/tv_adb.php`, `scripts/tv.php`, `scripts/pasang-tv.sh`), disalin dari jam-masjid. Tes: `php tests/tv.test.php`. Pencarian sudah menemukan TV di jaringan sungguhan, lalu berhasil membuka layar di AQUA MatrixTV CE (Android 14, WebView 159). Membuka otomatis setelah TV dimatikan dan dinyalakan belum dicoba. 
+
+**Pemasang, 27 Desember 2026:** `scripts/pasang.sh` diuji GitHub Actions (`.github/workflows/pasang.yml`) di Debian 12 dan 13 serta Ubuntu 22.04 dan 24.04, di dalam kontainer dengan systemd: pasang dari nol, unggah video 190 MB, pasang ulang, listrik dicabut, dan berdampingan dengan jam-masjid. TV-nya tiruan. Belum dicoba di STB sungguhan, dan TV sungguhan belum dicoba setelah listrik padam.
 
 ### Tes otomatis
 Cukup beberapa berkas kecil tanpa pustaka tambahan, seperti di jam-masjid:

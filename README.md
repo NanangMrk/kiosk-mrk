@@ -9,7 +9,7 @@ Menampilkan video dan gambar di TV Android lewat WiFi. Isinya diunggah dan diatu
 
 ## Pasang di Ubuntu atau Debian
 
-**Yang dibutuhkan:** STB atau komputer dengan Debian 12, Ubuntu 22.04, Armbian yang setara, atau yang lebih baru, di jaringan yang sama dengan TV. Internet dibutuhkan saat memasang dan memperbarui.
+**Yang dibutuhkan:** STB atau komputer dengan Debian 12, Ubuntu 22.04, Armbian yang setara, atau yang lebih baru, di jaringan yang sama dengan TV. Internet dibutuhkan saat memasang dan memperbarui. Pemasangan dari nol sudah diuji otomatis di Debian 12 dan 13 serta Ubuntu 22.04 dan 24.04.
 
 **1. Siapkan `curl` dan `sudo`.** Lewati kalau sudah ada. Di Debian yang masih baru, masuk sebagai `root` lalu jalankan:
 

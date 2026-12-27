@@ -1,4 +1,9 @@
 <?php
+function gagal(string $pesan): never
+{
+    echo $pesan;
+    exit(1);
+}
 define('DATA_DIR', sys_get_temp_dir() . '/tv-test-' . getmypid());
 mkdir(DATA_DIR);
 register_shutdown_function(function () { @unlink(DATA_DIR . '/tvbro.apk'); rmdir(DATA_DIR); });
@@ -20,7 +25,7 @@ $cek = function (int $kini, string $status, bool $dibuka, string $pesan) use (&$
     $log = [];
     $st = periksa_tv($tv, $st, $adb, fn() => $hidup, $kini);
     $ada = (bool) preg_grep('/am start/', $log);
-    if ($st['status'] !== $status || $ada !== $dibuka) exit("GAGAL: $pesan, dapat $st[status], dibuka " . var_export($ada, true) . "\n");
+    if ($st['status'] !== $status || $ada !== $dibuka) gagal("GAGAL: $pesan, dapat $st[status], dibuka " . var_export($ada, true) . "\n");
 };
 $cek(100, 'nyala', false, 'baru menyala, menunggu dulu');
 $cek(108, 'nyala', true, 'dibuka setelah 8 detik');
@@ -38,13 +43,13 @@ $tv['minta'] = null;
 $cek(340, 'browser', false, 'status browser bertahan');
 touch(DATA_DIR . '/tvbro.apk'); $tv['minta'] = 'buka';
 $cek(350, 'nyala', true, 'browser dipasang otomatis');
-if (!preg_grep('/ install /', $log)) exit("GAGAL: browser tidak dipasang\n");
+if (!preg_grep('/ install /', $log)) gagal("GAGAL: browser tidak dipasang\n");
 $tv['minta'] = null; $layar = 'error: device unauthorized.';
 $cek(400, 'izin', false, 'belum diizinkan');
 $layar = 'error: device offline';
 $cek(410, 'mati', false, 'sambungan menggantung');
-if (!preg_grep('/^disconnect/', $log)) exit("GAGAL: sambungan tidak diputus\n");
+if (!preg_grep('/^disconnect/', $log)) gagal("GAGAL: sambungan tidak diputus\n");
 $hidup = false;
 $cek(420, 'mati', false, 'TV mati');
-if ($log) exit("GAGAL: adb dipanggil saat TV mati\n");
+if ($log) gagal("GAGAL: adb dipanggil saat TV mati\n");
 echo "tv OK\n";

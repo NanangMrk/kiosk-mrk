@@ -13,7 +13,10 @@ register_shutdown_function(function () use (&$srv, $D) {
 
 function cek(bool $ok, string $pesan): void
 {
-    if (!$ok) exit("GAGAL: $pesan\n");
+    if ($ok) return;
+    echo "GAGAL: $pesan
+";
+    exit(1);
 }
 function minta(string $path, ?array $post = null, array $kepala = []): array
 {
