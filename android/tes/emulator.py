@@ -79,7 +79,8 @@ def gulir(): adb('shell', 'input', 'swipe', '500', '1500', '500', '600', '300');
 def php(kode): return sh('php', '-r', f"require '{AKAR}/app/db.php'; {kode}", env={**os.environ, 'KIOSK_DATA': DATA})
 
 print(adb('install', '-r', sys.argv[1]))
-adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0')
+# Tanpa papan ketik, tata letak tidak bergeser saat kolom atau tombol diketuk.
+for papan in adb('shell', 'ime', 'list', '-s').split(): adb('shell', 'pm', 'disable-user', '--user', '0', papan.split('/')[0])
 php("q('INSERT INTO admins (username, password_hash) VALUES (?, ?)', ['uji', password_hash('rahasia-uji', PASSWORD_DEFAULT)]);")
 subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:d=3:r=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '/tmp/promo.mp4'], check=True)
 with open('/tmp/promo.mp4', 'ab') as f: f.write((60 << 20).to_bytes(4, 'big') + b'free' + bytes((60 << 20) - 8))  # di atas 50 MB, jadi dikirim bertahap
@@ -107,7 +108,10 @@ server(); ketuk(id='ulang'); cari(teks='Halo, uji')
 print('server mati lalu hidup OK')
 
 ketuk(teks='^Unggah'); cari(teks='Pilih'); foto('unggah')
-ketuk(teks='Pilih'); time.sleep(3); foto('pemilih')
+for _ in range(3):
+    ketuk(teks='Pilih'); time.sleep(3)
+    if cari(teks='^Kiosk MRK', detik=3, wajib=False) is None: break  # pemilih file sudah terbuka
+foto('pemilih')
 if cari(teks=r'^promo\.mp4', detik=6, wajib=False) is None:
     ketuk(teks='Show roots'); ketuk(teks='^Downloads$'); foto('unduhan')
 ketuk(teks=r'^promo\.mp4')
