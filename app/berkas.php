@@ -36,7 +36,9 @@ function jalankan(array $perintah, int $detik): ?string
  */
 function periksa_file(string $f): array
 {
-    $gambar = @getimagesize($f);
+    // getimagesize() PHP baru memuat bagian besar video ke memori sampai habis. Gambar sebesar itu tetap ditolak di bawah.
+    $video = filesize($f) > BATAS_GAMBAR && file_get_contents($f, false, null, 4, 4) === 'ftyp';
+    $gambar = $video ? false : @getimagesize($f);
     if ($gambar) {
         $ext = JENIS_GAMBAR[$gambar[2]] ?? null;
         if (!$ext) throw new DomainException('gambar harus berformat JPG, PNG, atau WebP.');

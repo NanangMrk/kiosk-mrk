@@ -28,7 +28,8 @@ function minta(string $path, ?array $post = null, array $kepala = []): array
 }
 function csrf(): string
 {
-    preg_match('/name="csrf" value="(\w+)"/', minta('/dashboard?hal=unggah')[1], $m);
+    [$kode, $isi] = minta('/dashboard?hal=unggah');
+    cek(preg_match('/name="csrf" value="(\w+)"/', $isi, $m) === 1, "tidak ada csrf, jawaban $kode: " . substr($isi, 0, 300));
     return $m[1];
 }
 /** Mengirim perintah, lalu mengembalikan pesan yang tampil. */
