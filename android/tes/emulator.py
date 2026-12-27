@@ -55,8 +55,9 @@ def ketuk(**k):
     adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
 
 def isi(id, teks):
-    for _ in range(4):  # papan ketik yang sedang muncul bisa menggeser kolom, sehingga ketukan meleset
+    for _ in range(6):  # papan ketik yang sedang muncul bisa menggeser kolom, sehingga ketukan meleset
         ketuk(id=id)
+        if cari(id=id).get('focused') != 'true': continue  # jangan sampai mengetik di kolom lain
         adb('shell', 'input', 'keycombination', '113', '29'); adb('shell', 'input', 'keyevent', '67')
         adb('shell', 'input', 'text', teks)
         for _ in range(8):  # emulator lambat menampilkan ketikan huruf demi huruf
