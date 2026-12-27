@@ -379,7 +379,7 @@ Pemasang satu perintah, layanan pembuka TV, dan README.
 - [ ] TV membuka layar yang benar saat dinyalakan, termasuk setelah listrik padam
 - [ ] Berjalan 24 jam tanpa macet di TV sungguhan
 
-**Sebagian dikerjakan lebih dulu, 27 Desember 2026, atas permintaan pemilik proyek:** pencari TV, kolom IP, status TV, tombol buka, dan layanan pembuka lewat `adb` (`app/tv_adb.php`, `scripts/tv.php`, `scripts/pasang-tv.sh`), disalin dari jam-masjid. Tes: `php tests/tv.test.php`. Pencarian sudah menemukan TV di jaringan sungguhan, lalu berhasil membuka layar di AQUA MatrixTV CE (Android 14, WebView 159). Membuka otomatis setelah TV dimatikan dan dinyalakan belum dicoba. `scripts/pasang-tv.sh` belum dijalankan di Linux.
+**Sebagian dikerjakan lebih dulu, 27 Desember 2026, atas permintaan pemilik proyek:** pencari TV, kolom IP, status TV, tombol buka, dan layanan pembuka lewat `adb` (`app/tv_adb.php`, `scripts/tv.php`, `scripts/pasang-tv.sh`), disalin dari jam-masjid. Tes: `php tests/tv.test.php`. Pencarian sudah menemukan TV di jaringan sungguhan, lalu berhasil membuka layar di AQUA MatrixTV CE (Android 14, WebView 159). Membuka otomatis setelah TV dimatikan dan dinyalakan belum dicoba. 
 
 ### Tes otomatis
 Cukup beberapa berkas kecil tanpa pustaka tambahan, seperti di jam-masjid:

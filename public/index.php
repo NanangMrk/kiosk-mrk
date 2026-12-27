@@ -26,7 +26,7 @@ function asset(string $f): string
 /** Berubah kalau kode layar TV berubah, supaya TV tahu kapan simpanannya harus diperbarui. */
 function versi_app(): string
 {
-    return substr(md5(asset('tv.css') . asset('tv.js') . asset('putar.js') . filemtime(dirname(__DIR__) . '/app/tv.php')), 0, 8);
+    return substr(md5(asset('tv.css') . asset('tv.js') . asset('putar.js') . filemtime(dirname(__DIR__) . '/app/layar.php')), 0, 8);
 }
 
 function json(array $data): void
@@ -50,7 +50,7 @@ if ($path === '/') {
     if (cari_tv($m[1])) {
         // Disimpan browser TV supaya layar tetap terbuka walau server belum hidup; tv.js memuat ulang kalau versi_app berubah.
         header(SIMPAN_LAMA);
-        require dirname(__DIR__) . '/app/tv.php';
+        require dirname(__DIR__) . '/app/layar.php';
     } else {
         http_response_code(404);
         [$tvs, $judul] = [semua_tv(), "Alamat TV \"$m[1]\" tidak dikenal."];

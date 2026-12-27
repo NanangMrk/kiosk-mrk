@@ -1,0 +1,147 @@
+name: Uji pemasang
+on:
+  push:
+    paths: ['scripts/**', 'app/**', 'migrations/**', 'tests/**', 'public/**', '.github/workflows/pasang.yml']
+permissions:
+  contents: read
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: node tests/putar.test.js
+      - run: php tests/tv.test.php
+      - run: php tests/server.test.php
+  pasang:
+    strategy:
+      fail-fast: false
+      matrix:
+        sistem: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04']
+        mesin: [ubuntu-24.04-arm]
+        include:
+          - { sistem: 'debian:12', mesin: ubuntu-24.04 }
+    runs-on: ${{ matrix.mesin }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Nyalakan sistem kosong
+        run: |
+          docker build -t kosong - <<'EOF'
+          FROM ${{ matrix.sistem }}
+          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus && rm -f /usr/sbin/policy-rc.d
+          RUN printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig
+          CMD ["/sbin/init"]
+          EOF
+          docker run -d --name stb --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock --tmpfs /tmp:size=64m -v "$PWD:/repo:ro" kosong
+          for i in $(seq 30); do docker exec stb systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 1; done
+      - name: Pasang dari nol
+        run: |
+          cat > /tmp/pasang.py <<'EOF'
+          import os, pty, sys
+          nama, sandi, ulang = b'Username: ', b'diketik): ', b'Ulangi password: '
+          jawaban = [(nama, b'uji\n'), (sandi, b'pendek\n'), (nama, b'uji\n'), (sandi, b'rahasia-uji\n'), (ulang, b'beda\n'), (nama, b'uji\n'), (sandi, b'rahasia-uji\n'), (ulang, b'rahasia-uji\n')]
+          if os.environ.get('JAM'): jawaban = [(nama, b'uji\n'), (b'karakter): ', b'rahasia-uji\n')]
+          sisa = b''
+          def baca(fd):
+              global sisa
+              data = os.read(fd, 1024)
+              sisa = (sisa + data)[-200:]
+              if jawaban and jawaban[0][0] in sisa:
+                  os.write(fd, jawaban.pop(0)[1])
+                  sisa = b''
+              return data
+          kode = os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:], baca))
+          sys.exit(kode or len(jawaban))
+          EOF
+          # Meniru sistem baru yang sedang memperbarui paket sendiri.
+          docker exec -d stb bash -c 'apt-get update; apt-get install -y python3 perl vim'
+          sleep 1
+          python3 /tmp/pasang.py docker exec -it -e REPO=file:///repo stb bash -c 'bash -c "$(cat /repo/scripts/pasang.sh)"'
+      - name: Periksa hasil dan unggah video besar
+        run: |
+          cat > /tmp/periksa.sh <<'EOF'
+          set -ex
+          app=/var/www/kiosk-mrk; u=http://localhost:8001; c=/root/kue
+          curl -fsS $u/health
+          curl -fsSI $u/assets/tv.js > /root/h; grep -qi 'max-age=31536000' /root/h
+          for x in /data/kiosk.db /uploads/../kiosk.db /uploads/kiosk.db /.user.ini; do [[ "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' $u$x)" =~ ^40 ]]; done
+          rm -f $c
+          csrf() { curl -fsS -b $c -c $c "$u/dashboard?hal=unggah" | grep -o 'name="csrf" value="[^"]*' | head -1 | cut -d'"' -f4; }
+          curl -fsS -b $c -c $c -o /dev/null -d action=login -d "csrf=$(csrf)" -d username=uji -d password=rahasia-uji $u/dashboard
+          for m in 'beranda=Beranda' 'isi=Isi' 'unggah=Unggah' 'layar=Layar' 'posisi=Posisi TV' 'akun=Akun'; do
+            curl -fsS -b $c "$u/dashboard?hal=${m%%=*}" > /root/h; grep -q "<title>${m#*=} " /root/h
+          done
+          systemctl is-active kiosk-mrk-tv nginx
+          systemctl is-enabled kiosk-mrk-tv nginx
+          test -s $app/data/tvbro.apk
+          test -s $app/data/tv-status.json
+          [ -z "$(ls $app/data/tmp)" ]
+          EOF
+          cat > /tmp/unggah.sh <<'EOF'
+          set -ex
+          u=http://localhost:8001; c=/root/kue
+          ffmpeg -v error -y -f lavfi -i testsrc2=s=640x360:d=3:r=10 -c:v libx264 -pix_fmt yuv420p /root/v.mp4
+          # Kotak "free" 190 MB di ujung file: video sah yang besarnya mendekati batas, sedangkan /tmp hanya 64 MB.
+          php -r 'echo pack("N", 190 << 20), "free";' >> /root/v.mp4; head -c $(( (190 << 20) - 8 )) /dev/zero >> /root/v.mp4
+          csrf() { curl -fsS -b $c -c $c "$u/dashboard?hal=unggah" | grep -o 'name="csrf" value="[^"]*' | head -1 | cut -d'"' -f4; }
+          curl -fsS -b $c -c $c -F "csrf=$(csrf)" -F action=unggah -F 'file=@/root/v.mp4;type=video/mp4' "$u/dashboard?unggah=1" | tee /root/h; grep -q '"ok":true' /root/h
+          f=$(runuser -u www-data -- php -r 'require "/var/www/kiosk-mrk/app/db.php"; echo semua_isi()[0]["file"];')
+          curl -fsS -D /root/k -o /root/potong -H 'Range: bytes=0-99' "$u/uploads/$f"; grep -q '206' /root/k; grep -qi 'content-type: video/mp4' /root/k; grep -qi 'max-age=31536000' /root/k; [ "$(stat -c %s /root/potong)" = 100 ]
+          EOF
+          docker exec -i stb bash < /tmp/periksa.sh
+          docker exec -i stb bash < /tmp/unggah.sh
+      - name: Tambah TV lewat dashboard, lalu TV mati dan menyala
+        run: |
+          cat > /tmp/tv.sh <<'EOF'
+          set -e
+          # TV tiruan: port 5555 terbuka, dan adb palsu mencatat perintah yang diterima TV.
+          printf '%s\n' '#!/bin/bash' 'echo "$*" >> /opt/tv/adb.log' 'case "$*" in *dumpsys*) echo "mWakefulness=$(cat /opt/tv/layar)";; *"pm path"*) if [ -e /opt/tv/terpasang ]; then echo package:/x; fi;; *" install "*) touch /opt/tv/terpasang;; *"am start"*) echo "Starting: Intent";; esac' > /usr/local/bin/adb-palsu
+          chmod +x /usr/local/bin/adb-palsu
+          mkdir -p /opt/tv/www; touch /opt/tv/adb.log; chmod -R 777 /opt/tv; echo Awake > /opt/tv/layar
+          mkdir -p /etc/systemd/system/kiosk-mrk-tv.service.d
+          printf '[Service]\nEnvironment=ADB=/usr/local/bin/adb-palsu\n' > /etc/systemd/system/kiosk-mrk-tv.service.d/uji.conf
+          printf '[Unit]\nBefore=kiosk-mrk-tv.service\n[Service]\nExecStart=/usr/bin/php -S 0.0.0.0:5555 -t /opt/tv/www\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/tv-palsu.service
+          systemctl daemon-reload; systemctl restart kiosk-mrk-tv; systemctl enable --now tv-palsu
+          ip=$(hostname -I | awk '{print $1}'); url="http://$ip:8001/dashboard"; c=/root/kue2; rm -f $c
+          csrf() { curl -fsS -b $c -c $c "$url?hal=unggah" | grep -o 'name="csrf" value="[^"]*' | head -1 | cut -d'"' -f4; }
+          curl -fsS -b $c -c $c -o /dev/null -d action=login -d "csrf=$(csrf)" -d username=uji -d password=rahasia-uji "$url"
+          curl -fsS -b $c -c $c -o /dev/null -d action=tv_simpan -d "csrf=$(csrf)" -d nama=Uji -d "ip=$ip" -d posisi=90 "$url"
+          dibuka() { grep -c "am start .*-d 'http://$ip:8001/tv/uji' -p com.phlox.tvwebbrowser" /opt/tv/adb.log || true; }
+          tunggu() { for i in $(seq 40); do [ "$(dibuka)" = "$1" ] && return; sleep 1; done; echo "GAGAL: layar dibuka $(dibuka) kali, harusnya $1"; cat /opt/tv/adb.log; journalctl -u kiosk-mrk-tv -n 20 --no-pager; exit 1; }
+          tunggu 1; grep -q ' install ' /opt/tv/adb.log
+          echo Asleep > /opt/tv/layar; sleep 6; echo Awake > /opt/tv/layar
+          tunggu 2; sleep 11; tunggu 2
+          curl -fsS "http://$ip:8001/api/display?tv=uji" | tee /root/h; grep -q '"posisi":90' /root/h; grep -q '"jenis":"video"' /root/h
+          curl -fsS "http://$ip:8001/tv/uji" | grep -q 'tv.js'
+          EOF
+          docker exec -i stb bash < /tmp/tv.sh
+      - name: Jalankan lagi tanpa terminal, data harus tetap ada
+        run: |
+          docker exec stb runuser -u www-data -- php -r 'require "/var/www/kiosk-mrk/app/db.php"; q("UPDATE tv SET alamat = ?", ["http://1.2.3.4:8001/tv/uji"]);'
+          docker exec -e REPO=file:///repo stb bash /repo/scripts/pasang.sh
+          docker exec -i stb bash < /tmp/periksa.sh
+          docker exec stb runuser -u www-data -- php -r 'require "/var/www/kiosk-mrk/app/db.php"; $t = semua_tv(); $i = semua_isi(); echo $t[0]["alamat"]; exit(count($t) === 1 && count($i) === 1 && is_file(DATA_DIR . "/uploads/" . $i[0]["file"]) && preg_match("~^http://[0-9.]+:8001/tv/uji$~", $t[0]["alamat"]) && $t[0]["alamat"] !== "http://1.2.3.4:8001/tv/uji" ? 0 : 1);'
+      - name: Listrik dicabut dan log di RAM hilang, semua harus hidup sendiri
+        run: |
+          docker exec stb runuser -u www-data -- php -r 'require "/var/www/kiosk-mrk/app/db.php"; q("UPDATE tv SET ip = ?, alamat = ?", ["127.0.0.1", "http://127.0.0.1:8001/tv/uji"]);'
+          sleep 15
+          docker exec stb truncate -s 0 /opt/tv/adb.log
+          docker exec stb find /var/log -mindepth 1 -delete
+          docker kill stb
+          docker start stb
+          sleep 12
+          docker exec -i stb bash < /tmp/periksa.sh
+          dibuka() { docker exec stb grep -c 'am start' /opt/tv/adb.log || true; }
+          for i in $(seq 25); do [ "$(dibuka)" = 1 ] && break; sleep 1; done
+          [ "$(dibuka)" = 1 ] || { echo "GAGAL: layar tidak dibuka lagi setelah listrik padam"; exit 1; }
+      - name: Jam Masjid dipasang di server yang sama
+        run: |
+          JAM=1 python3 /tmp/pasang.py docker exec -it stb bash -c 'curl -fsSL https://raw.githubusercontent.com/NanangMrk/jam-masjid-mrk/main/scripts/pasang.sh > /root/jam.sh; bash /root/jam.sh'
+          docker exec stb curl -fsS localhost:8000/api/display | grep -q '"settings"'
+          docker exec stb systemctl is-active jam-masjid-tv
+          docker exec -i stb bash < /tmp/periksa.sh
+      - name: Catatan kalau gagal
+        if: failure()
+        run: docker exec stb journalctl -n 80 --no-pager

@@ -14,13 +14,21 @@ if ($user === '') {
     exit(1);
 }
 $tty = stream_isatty(STDIN);
-echo 'Password (minimal 8 karakter): ';
-if ($tty) system('stty -echo');
-$pass = rtrim((string) fgets(STDIN), "\r\n");
-if ($tty) system('stty echo');
-echo "\n";
+$tanya = function (string $teks) use ($tty): string {
+    echo $teks;
+    if ($tty) system('stty -echo');
+    $v = rtrim((string) fgets(STDIN), "\r\n");
+    if ($tty) system('stty echo');
+    echo "\n";
+    return $v;
+};
+$pass = $tanya('Password (minimal 8 karakter, tidak terlihat saat diketik): ');
 if (strlen($pass) < 8) {
     fwrite(STDERR, "Password terlalu pendek.\n");
+    exit(1);
+}
+if ($tty && $tanya('Ulangi password: ') !== $pass) {
+    fwrite(STDERR, "Ulangan password tidak sama.\n");
     exit(1);
 }
 q('INSERT INTO admins (username, password_hash) VALUES (?, ?)
