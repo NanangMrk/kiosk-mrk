@@ -140,7 +140,7 @@ jobs:
           [ "$(dibuka)" = 1 ] || { echo "GAGAL: layar tidak dibuka lagi setelah listrik padam"; exit 1; }
       - name: Jam Masjid dipasang di server yang sama
         run: |
-          JAM=1 python3 /tmp/pasang.py docker exec -it stb bash -c 'curl -fsSL https://raw.githubusercontent.com/NanangMrk/jam-masjid-mrk/main/scripts/pasang.sh > /root/jam.sh; bash /root/jam.sh'
+          JAM=1 python3 /tmp/pasang.py docker exec -it stb bash -c 'set -e; curl -fsSL --retry 6 https://raw.githubusercontent.com/NanangMrk/jam-masjid-mrk/main/scripts/pasang.sh > /root/jam.sh; bash /root/jam.sh'
           docker exec stb curl -fsS localhost:8000/api/display | grep -q '"settings"'
           docker exec stb systemctl is-active jam-masjid-tv
           docker exec -i stb bash < /tmp/periksa.sh
