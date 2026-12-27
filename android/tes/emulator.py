@@ -33,11 +33,7 @@ def layar():
 
 def cari(teks=None, id=None, detik=40, wajib=True):
     akhir = time.time() + detik
-    pancing = akhir - detik / 2 if wajib else akhir + 1
     while True:
-        if time.time() > pancing:  # uiautomator kadang hanya melihat judul WebView sampai halamannya bergerak
-            pancing = akhir + 1
-            for y1, y2 in ((1200, 1000), (1000, 1200)): adb('shell', 'input', 'swipe', '500', str(y1), '500', str(y2), '300')
         simpul = layar()
         if any("isn't responding" in n.get('text', '') and 'Kiosk' not in n.get('text', '') for n in simpul):  # emulator lambat, bukan aplikasi ini
             for n in simpul:
@@ -125,6 +121,8 @@ cek(PAKET not in adb('shell', 'dumpsys', 'activity', 'activities').split('Resume
 buka(); cari(teks='Halo, uji')
 print('tombol kembali OK')
 
+# Di Android 15, uiautomator kadang hanya membaca judul halaman setelah aplikasi disembunyikan, padahal isinya tampil.
+tutup(); buka(); cari(teks='Halo, uji')
 ketuk(teks='^Akun'); cari(teks='Ganti username')
 cari(teks='^Keluar$')
 for _ in range(4): gulir()
