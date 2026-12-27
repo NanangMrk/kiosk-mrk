@@ -20,6 +20,7 @@ Ubah TV Android menjadi papan promo digital. Unggah video dan gambar dari HP, da
 | | |
 |---|---|
 | **Video dan gambar** | MP4 H.264 sampai 200 MB, serta JPG, PNG, dan WebP sampai 10 MB. Gambar besar dikecilkan otomatis |
+| **Link YouTube dan TikTok** | Tempel link-nya, TV memutarnya sampai selesai lewat pemutar resmi. TV harus tersambung internet |
 | **Pilih TV per isi** | Promo A hanya di kasir, promo B di semua TV |
 | **Atur tayangan** | Urutan, durasi gambar, jumlah putar video, serta tanggal mulai dan selesai |
 | **Horizontal atau vertikal** | Diatur per TV dari dashboard, tanpa mengubah setelan TV |
@@ -272,6 +273,8 @@ php tests/server.test.php && php tests/tv.test.php && node tests/putar.test.js
 
 - Video diputar **tanpa suara**.
 - Video harus MP4 H.264, paling besar 1920×1080 atau 1080×1920. Format lain ditolak dengan penjelasan, tidak diubah otomatis.
+- Video dari link YouTube dan TikTok tidak disimpan di server, jadi dilewati saat internet putus. YouTube bisa menampilkan iklan.
+- TikTok menolak diputar di sebagian TV. Di TV uji kami (AQUA dengan TV Bro), link YouTube jalan tetapi link TikTok ditolak. Untuk video TikTok, lebih aman unggah file videonya.
 - Jadwal tayang per tanggal, belum per jam.
 - Satu server untuk satu lokasi, dan satu TV hanya boleh didaftarkan di satu server.
 - Docker belum mendukung ARM 32-bit.

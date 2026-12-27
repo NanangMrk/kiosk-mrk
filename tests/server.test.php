@@ -257,6 +257,29 @@ $token = json_decode($masukApp('rahasia-baru', $cf)[1], true)['token'];
 cek(substr_count(strtolower($kepala), '; secure') === 2, "cookie hanya lewat https: $kepala");
 cek(!str_contains($isi, 'kiosk.example.com') && preg_match("~class=\"alamat\">http://[\d.]+:$port/tv/~", $isi), 'alamat TV tetap alamat WiFi');
 
+// Link YouTube dan TikTok. Yang butuh internet tidak dites di sini.
+require_once dirname(__DIR__) . '/app/link.php';
+$kenali = function (string $t): string { try { return implode(' ', kenali_link($t)); } catch (DomainException) { return 'ditolak'; } };
+foreach ([
+    'https://www.youtube.com/watch?v=jNQXAC9IVRw&t=3s' => 'youtube jNQXAC9IVRw', 'https://youtu.be/jNQXAC9IVRw?si=abc' => 'youtube jNQXAC9IVRw',
+    'm.youtube.com/watch?app=desktop&v=jNQXAC9IVRw' => 'youtube jNQXAC9IVRw', 'https://youtube.com/shorts/aqz-KE-bpKQ?feature=share' => 'youtube aqz-KE-bpKQ',
+    'Lihat ini! https://www.tiktok.com/@toko.kopi/video/6718335390845095173?is_from=x keren' => 'tiktok 6718335390845095173',
+    'https://vt.tiktok.com/ZSabc123/' => 'pendek https://vt.tiktok.com/ZSabc123/', 'https://www.tiktok.com/t/ZTabc/' => 'pendek https://www.tiktok.com/t/ZTabc/',
+    'https://www.youtube.com/@channel' => 'ditolak', 'https://www.youtube.com/watch?v[]=x' => 'ditolak', 'https://www.youtube.com/playlist?list=PL1' => 'ditolak',
+    'https://www.tiktok.com/@toko' => 'ditolak', 'http://127.0.0.1/x' => 'ditolak', 'https://vt.tiktok.com.jahat.com/x' => 'ditolak', '' => 'ditolak',
+] as $t => $harap) cek($kenali($t) === $harap, "link $t: " . $kenali($t));
+aksi('login', ['username' => 'uji', 'password' => 'rahasia-baru']);
+$kirimLink = fn(string $l) => json_decode(minta('/dashboard?unggah=1', ['csrf' => csrf(), 'action' => 'link', 'link' => $l])[1], true);
+cek(!$kirimLink('https://contoh.com/video')['ok'], 'link lain ditolak');
+(new PDO("sqlite:$D/kiosk.db"))->exec("INSERT INTO isi (judul, jenis, file, durasi, urutan, sumber) VALUES ('TikTok <b>', 'video', '6718335390845095173', 0, 99, 'tiktok')");
+$r = aksi('isi_aktif', ['id' => $idLink = baris("SELECT id FROM isi WHERE sumber = 'tiktok'")[0]['id'], 'aktif' => 1]);
+cek(array_column(array_filter(json_decode(minta('/api/display?tv=tv')[1], true)['isi'], fn($i) => $i['sumber']), 'file') === ['6718335390845095173'], 'link dikirim ke TV');
+$h = minta('/dashboard?hal=isi')[1];
+cek(str_contains($h, 'data-sumber="tiktok"') && str_contains($h, 'Video TikTok') && !str_contains($h, 'TikTok <b>'), 'link di halaman Isi');
+aksi('isi_hapus', ['id' => $idLink]);
+cek(!baris("SELECT id FROM isi WHERE sumber = 'tiktok'"), 'link dihapus');
+aksi('logout');
+
 // Video besar dikirim bertahap
 aksi('login', ['username' => 'uji', 'password' => 'rahasia-baru']);
 $utuh = file_get_contents($h264);

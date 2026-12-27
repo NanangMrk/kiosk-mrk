@@ -13,11 +13,15 @@ document.addEventListener('click', ev => {
   const lihat = ev.target.closest('a[data-lihat]');
   if (lihat) {
     ev.preventDefault();
-    const panel = document.getElementById('lihat'), video = lihat.classList.contains('video');
-    const media = document.createElement(video ? 'video' : 'img');
-    if (video) Object.assign(media, { controls: true, autoplay: true, playsInline: true, poster: lihat.querySelector('img').src });
+    const panel = document.getElementById('lihat'), { sumber, file } = lihat.dataset, video = !sumber && lihat.classList.contains('video');
+    const media = document.createElement(sumber ? 'iframe' : video ? 'video' : 'img');
+    if (sumber) {
+      media.className = sumber;
+      media.title = lihat.dataset.lihat;
+      media.allow = 'autoplay; encrypted-media; fullscreen';
+    } else if (video) Object.assign(media, { controls: true, autoplay: true, playsInline: true, poster: lihat.querySelector('img').src });
     else media.alt = lihat.dataset.lihat;
-    media.src = lihat.href;
+    media.src = sumber === 'youtube' ? `https://www.youtube.com/embed/${file}?autoplay=1&playsinline=1&rel=0` : sumber ? `https://www.tiktok.com/player/v1/${file}?autoplay=1&rel=0` : lihat.href;
     panel.querySelector('h2').textContent = lihat.dataset.lihat;
     panel.querySelector('div').replaceChildren(media);
     panel.addEventListener('close', () => { if (video) media.pause(); media.remove(); }, { once: true });
@@ -28,14 +32,15 @@ document.addEventListener('click', ev => {
 });
 
 /** Pratinjau isi yang baru diunggah. Diketuk membuka panel yang sama dengan halaman Isi. */
-function bingkai({ judul, jenis, file, thumb }) {
+function bingkai({ judul, jenis, file, thumb, sumber = '' }) {
   const a = document.createElement('a'), img = document.createElement('img');
-  a.className = `bingkai ${jenis}`;
+  const gambar = thumb ? `/uploads/${thumb}` : document.querySelector('.tempel').dataset.ikon;
+  a.className = `bingkai ${jenis}${thumb ? '' : ' polos'}`;
   a.href = `/uploads/${file}`;
-  a.dataset.lihat = judul;
+  Object.assign(a.dataset, { lihat: judul, sumber, file });
   a.setAttribute('aria-label', `Lihat ${judul}`);
-  a.style.setProperty('--gambar', `url(/uploads/${thumb})`);
-  img.src = `/uploads/${thumb}`;
+  a.style.setProperty('--gambar', `url(${gambar})`);
+  img.src = gambar;
   img.alt = '';
   a.append(img);
   return a;
@@ -163,6 +168,31 @@ if (form) {
   const input = form.querySelector('[type=file]');
   let berjalan = false;
   window.addEventListener('beforeunload', e => { if (berjalan) e.preventDefault(); });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const tombol = form.querySelector('.tempel button'), kolom = form.elements.link;
+    if (!kolom.value.trim()) return kolom.focus();
+    const data = new FormData(form), li = document.createElement('li'), nama = document.createElement('strong'), ket = document.createElement('span');
+    data.append('action', 'link');
+    li.className = 'kartu tumpuk';
+    nama.textContent = kolom.value.trim();
+    ket.textContent = 'Memeriksa link…';
+    ket.setAttribute('role', 'status');
+    li.append(nama, ket);
+    document.getElementById('antrean').append(li);
+    li.scrollIntoView({ block: 'nearest' });
+    tombol.disabled = true;
+    const hasil = await fetch('/dashboard?unggah=1', { method: 'POST', body: data }).then(r => r.json())
+      .catch(() => ({ ok: false, pesan: 'Koneksi ke server terputus. Coba lagi.' }));
+    tombol.disabled = false;
+    ket.textContent = hasil.ok ? 'Tersimpan dan langsung aktif.' : hasil.pesan;
+    if (!hasil.ok) return li.classList.add('buruk');
+    kolom.value = '';
+    nama.textContent = hasil.isi.judul;
+    ket.className = 'status baik';
+    li.prepend(bingkai(hasil.isi));
+    li.scrollIntoView({ block: 'nearest' });
+  });
   input.addEventListener('change', async () => {
     const antrean = [...input.files].map(file => {
       const li = document.createElement('li'), nama = document.createElement('strong'), bar = document.createElement('progress'), ket = document.createElement('span');

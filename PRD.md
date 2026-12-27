@@ -31,7 +31,7 @@ Sistemnya mengikuti proyek `jam-masjid` (`/Applications/MAMP/htdocs/jam-masjid`)
 | Urutan, durasi gambar, dan tanggal tayang | Jadwal per jam atau per hari |
 | Satu lokasi per server | Banyak lokasi |
 | Login admin | Tingkatan hak akses |
-| Membuka layar otomatis saat TV menyala | Konversi video otomatis, YouTube, streaming |
+| Membuka layar otomatis saat TV menyala | Konversi video otomatis, streaming |
 | | Teks berjalan, jam, cuaca |
 
 ## 3. Pengguna
@@ -430,3 +430,5 @@ Port 8001 dipakai supaya tidak bentrok dengan jam-masjid di port 8000.
 | Batas video 200 MB | Hanya mengubah pengaturan dan kebutuhan penyimpanan |
 
 **Yang perlu diketahui sebelum fase 4:** model dan kapasitas penyimpanan server, serta merek dan versi Android TV.
+
+**Link YouTube dan TikTok, 27 Desember 2026, atas permintaan pemilik proyek:** kolom `isi.sumber` berisi `youtube` atau `tiktok`, dan `isi.file` berisi ID videonya. TV memutarnya lewat iframe resmi (`pemutarLink()` di `tv.js`), tanpa suara, sampai selesai sebanyak `ulang`. Video tidak diunduh. Ini satu-satunya isi yang butuh internet di TV; saat internet putus, link dilewati dan isi lain tetap jalan. Diuji di TV AQUA dengan TV Bro: YouTube jalan, TikTok ditolak dengan kode 2005 (`TOO_MANY_REQUESTS`) walau di Chrome jalan. Setelah ditolak, TV baru mencoba lagi 15 menit kemudian.

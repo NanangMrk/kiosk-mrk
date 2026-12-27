@@ -233,6 +233,33 @@ function simpan_unggahan(string $file, string $namaAsli, ?array $tv): array
     }
 }
 
+function tambah_link(): array
+{
+    $tv = pilihan_tv();
+    ['sumber' => $sumber, 'id' => $file, 'judul' => $judul, 'gambar' => $gambar] = baca_link(str_in('link', 2000));
+    $sudahAda = fn() => q('SELECT 1 FROM isi WHERE file = ?', [$file])->fetchColumn();
+    if ($sudahAda()) throw new DomainException('video ini sudah ada di halaman Isi.');
+    $thumb = null;
+    if ($gambar) {
+        $sementara = tempnam(sys_get_temp_dir(), 'kiosk');
+        try {
+            file_put_contents($sementara, $gambar);
+            $thumb = bin2hex(random_bytes(16)) . '.jpg';
+            buat_thumb($sementara, ['jenis' => 'gambar', 'pembaca' => PEMBACA_GAMBAR['jpg']], DATA_DIR . "/uploads/$thumb");
+        } catch (DomainException) { // tanpa gambar kecil pun videonya tetap bisa diputar
+            @unlink(DATA_DIR . "/uploads/$thumb");
+            $thumb = null;
+        } finally {
+            unlink($sementara);
+        }
+    }
+    ubah(function () use ($judul, $file, $thumb, $sumber, $tv) {
+        q("INSERT INTO isi (judul, jenis, file, thumb, durasi, urutan, sumber) SELECT ?, 'video', ?, ?, 0, COALESCE(MAX(urutan), 0) + 1, ? FROM isi", [$judul, $file, $thumb, $sumber]);
+        simpan_pilihan_tv((int) db()->lastInsertId(), $tv);
+    });
+    return ['judul' => $judul, 'jenis' => 'video', 'file' => $file, 'thumb' => $thumb, 'sumber' => $sumber];
+}
+
 function tanggal(string $key): ?string
 {
     $v = str_in($key);
@@ -418,7 +445,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = '';
     } else {
         try {
-            if ($action === 'unggah') [$isi, $msg] = [unggah(), 'Tersimpan.'];
+            if ($action === 'unggah' || $action === 'link') [$isi, $msg] = [$action === 'link' ? tambah_link() : unggah(), 'Tersimpan.'];
             else $msg = handle($action);
             $ok = true;
         } catch (DomainException $e) {

@@ -12,6 +12,7 @@ if (PHP_SAPI === 'cli-server' && preg_match('~^/assets/[\w/-]+\.(\w+)$~D', $path
 
 require dirname(__DIR__) . '/app/db.php';
 require dirname(__DIR__) . '/app/berkas.php';
+require dirname(__DIR__) . '/app/link.php';
 
 function e($v): string
 {
@@ -66,7 +67,7 @@ if ($path === '/') {
         json(['app' => versi_app(), 'version' => data_version(), 'now' => (int) (microtime(true) * 1000)]);
     } else {
         $versi = data_version(); // dibaca lebih dulu: kalau data berubah di tengah jalan, TV akan mengambil ulang
-        $isi = q('SELECT id, jenis, file, durasi, ulang, mulai, selesai FROM isi WHERE is_active AND (selesai IS NULL OR selesai >= ?)
+        $isi = q('SELECT id, jenis, sumber, file, durasi, ulang, mulai, selesai FROM isi WHERE is_active AND (selesai IS NULL OR selesai >= ?)
             AND (semua_tv OR id IN (SELECT isi_id FROM isi_tv WHERE tv_id = ?)) ORDER BY urutan, id', [hari_ini(), $tv['id']])->fetchAll();
         json(['version' => $versi, 'tz' => settings()['tz'], 'tv' => ['nama' => $tv['nama'], 'posisi' => $tv['posisi']], 'isi' => $isi]);
     }

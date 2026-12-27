@@ -77,9 +77,19 @@ function pilih_tv_html(array $tvs, bool $semua = true, array $dipilih = []): str
     return $h . '</div></fieldset>';
 }
 
+const SUMBER = ['youtube' => 'YouTube', 'tiktok' => 'TikTok'];
+
+/** Bingkai gambar kecil; $tag 'a' membuka panel lihat. */
+function bingkai(array $i, string $tag): string
+{
+    $gambar = $i['thumb'] ? '/uploads/' . e($i['thumb']) : asset('ikon/video.svg');
+    $lihat = $tag !== 'a' ? '' : ' href="/uploads/' . e($i['file']) . '" data-lihat="' . e($i['judul']) . '" data-sumber="' . e($i['sumber']) . '" data-file="' . e($i['file']) . '" aria-label="Lihat ' . e($i['judul']) . '"';
+    return "<$tag class=\"bingkai" . ($tag === 'a' ? " $i[jenis]" : '') . ($i['thumb'] ? '' : ' polos') . "\" style=\"--gambar: url($gambar)\"$lihat><img src=\"$gambar\" alt=\"\" loading=\"lazy\"></$tag>";
+}
+
 function lama_tayang(array $i): string
 {
-    return ucfirst($i['jenis']) . ', ' . durasi($i['durasi']) . ($i['ulang'] > 1 ? " × $i[ulang]" : '');
+    return ($i['sumber'] ? 'Video ' . SUMBER[$i['sumber']] : ucfirst($i['jenis']) . ', ' . durasi($i['durasi'])) . ($i['ulang'] > 1 ? " × $i[ulang]" : '');
 }
 
 function durasi(int $detik): string
@@ -162,7 +172,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
   <section class="kartu panel lebar panel-isi"><h2>Urutan tayang</h2><a href="/dashboard?hal=isi">Kelola isi</a>
     <?php if (!$tayang): ?><p class="bantu">Belum ada isi yang tayang.</p><?php endif ?>
     <ul><?php foreach (array_slice($tayang, 0, 6) as $i): ?>
-      <li><span class="bingkai" style="--gambar: url(/uploads/<?= e($i['thumb']) ?>)"><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"></span><div><strong><?= e($i['judul']) ?></strong><span><?= lama_tayang($i) ?></span></div>
+      <li><?= bingkai($i, 'span') ?><div><strong><?= e($i['judul']) ?></strong><span><?= lama_tayang($i) ?></span></div>
         <span><?= e(tujuan_tv($i, $tvs)) ?></span></li>
     <?php endforeach ?></ul>
   </section>
@@ -175,6 +185,10 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
     <label class="pilih-file"><img src="<?= asset('ikon/unggah.svg') ?>" alt="" width="72" height="72"><span>Pilih video atau gambar<span class="lebar">, atau seret ke sini</span></span>
       <input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"></label>
     <p>Video MP4 H.264 sampai 200 MB. Gambar JPG, PNG, atau WebP sampai 10 MB. Ukuran terbaik 1920×1080 untuk TV horizontal, 1080×1920 untuk TV vertikal.</p>
+    <div class="tempel" data-ikon="<?= asset('ikon/video.svg') ?>"><label for="link">Atau tempel link YouTube / TikTok</label>
+      <input id="link" name="link" inputmode="url" autocomplete="off" maxlength="2000" placeholder="https://youtu.be/...">
+      <button class="utama">Tambah link</button></div>
+    <p>Video dari link diputar langsung dari YouTube atau TikTok, jadi TV harus tersambung internet.</p>
   </form>
   <ul id="antrean" class="daftar"></ul>
 
@@ -302,7 +316,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
   <ul class="daftar baris">
     <?php foreach ($tampil as $n => $i): $status = status_isi($i, $hariIni); ?>
     <li class="kartu">
-      <a class="bingkai <?= $i['jenis'] ?>" style="--gambar: url(/uploads/<?= e($i['thumb']) ?>)" href="/uploads/<?= e($i['file']) ?>" data-lihat="<?= e($i['judul']) ?>" aria-label="Lihat <?= e($i['judul']) ?>"><img src="/uploads/<?= e($i['thumb']) ?>" alt="" loading="lazy"></a>
+      <?= bingkai($i, 'a') ?>
       <div class="rincian">
         <strong><?= e($i['judul']) ?></strong>
         <span><?= lama_tayang($i) ?></span>
@@ -324,7 +338,7 @@ $nama = $masuk ? $_SESSION['kiosk_admin'] : '';
           <label>Durasi (detik)<input type="number" inputmode="numeric" name="durasi" value="<?= $i['durasi'] ?>" min="3" max="600" required></label>
           <?php else: ?>
           <label>Diputar berapa kali<input type="number" inputmode="numeric" name="ulang" value="<?= $i['ulang'] ?>" min="1" max="99" required></label>
-          <p class="bantu">Setiap kali diputar penuh, <?= durasi($i['durasi']) ?>.</p>
+          <p class="bantu"><?= $i['sumber'] ? 'Diputar sampai selesai. TV harus tersambung internet.' : 'Setiap kali diputar penuh, ' . durasi($i['durasi']) . '.' ?></p>
           <?php endif ?>
           <?= pilih_tv_html($tvs, (bool) $i['semua_tv'], $i['tv']) ?>
           <label>Tanggal mulai (boleh kosong)<input type="date" name="mulai" value="<?= e($i['mulai']) ?>"></label>
