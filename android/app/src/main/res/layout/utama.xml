@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/akar"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/white"
+    android:orientation="vertical">
+
+    <!-- Alas bilah status, karena Android 15 menggambar aplikasi sampai ke tepi layar. -->
+    <View android:id="@+id/atas" android:layout_width="match_parent" android:layout_height="0dp" android:background="@color/hijau" />
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <WebView android:id="@+id/web" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="invisible" />
+
+        <ProgressBar android:id="@+id/putar" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center" android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/putus" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@android:color/white" android:gravity="center" android:orientation="vertical" android:padding="24dp" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Server tidak terhubung" android:textColor="#12302A" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:id="@+id/sebab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="24dp" android:gravity="center" android:textColor="#3F5B55" android:textSize="15sp" />
+            <Button android:id="@+id/ulang" style="@style/Tombol" android:text="Coba lagi" />
+            <Button android:id="@+id/ganti" style="@android:style/Widget.Material.Button.Borderless" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="8dp" android:text="Ganti link server" android:textAllCaps="false" android:textColor="@color/hijau" android:textSize="16sp" />
+        </LinearLayout>
+
+        <ScrollView android:id="@+id/login" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#F1F7F5" android:fillViewport="true" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical" android:padding="24dp">
+                <LinearLayout android:id="@+id/formulir" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <ImageView android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="center_horizontal" android:background="@drawable/kotak_isian" android:padding="12dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginTop="16dp" android:layout_marginBottom="24dp" android:text="Kiosk MRK" android:textColor="#12302A" android:textSize="24sp" android:textStyle="bold" />
+
+                    <TextView style="@style/Label" android:labelFor="@+id/link" android:text="Link server" />
+                    <EditText android:id="@+id/link" style="@style/Isian" android:hint="kiosk.domainanda.com" android:imeOptions="actionNext" android:importantForAutofill="no" android:inputType="textUri" />
+                    <TextView style="@style/Label" android:labelFor="@+id/username" android:text="Username" />
+                    <EditText android:id="@+id/username" style="@style/Isian" android:autofillHints="username" android:imeOptions="actionNext" android:inputType="textNoSuggestions" />
+                    <TextView style="@style/Label" android:labelFor="@+id/password" android:text="Password" />
+                    <EditText android:id="@+id/password" style="@style/Isian" android:autofillHints="password" android:imeOptions="actionDone" android:inputType="textPassword" />
+                    <TextView android:id="@+id/salah" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:accessibilityLiveRegion="polite" android:textColor="#A32020" android:textSize="15sp" android:visibility="gone" />
+                    <Button android:id="@+id/masuk" style="@style/Tombol" android:text="Masuk" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</LinearLayout>

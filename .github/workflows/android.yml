@@ -1,0 +1,57 @@
+name: Aplikasi Android
+on:
+  push:
+    paths: ['android/**', 'app/**', 'public/**', 'migrations/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  bangun:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          javac -d /tmp/tes android/app/src/main/java/com/nanangmrk/kiosk/Alamat.java android/tes/TesAlamat.java
+          java -cp /tmp/tes com.nanangmrk.kiosk.TesAlamat
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-${{ hashFiles('android/app/build.gradle') }}
+      - run: gradle -q assembleRelease || { sleep 60; gradle -q assembleRelease; } # Maven kadang membatasi unduhan
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-uji
+          path: android/app/build/outputs/apk/release/app-release.apk
+  uji:
+    needs: bangun
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 35]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-uji
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -yq ffmpeg >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 android/tes/emulator.py app-release.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foto-${{ matrix.api }}
+          path: |
+            /tmp/foto
+            /tmp/server.log

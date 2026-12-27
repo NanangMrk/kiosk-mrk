@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' version '9.5.3' }
+
+// Kunci rilis disimpan di luar Git. Tanpa kunci yang sama, HP menolak memperbarui aplikasi yang sudah terpasang.
+def kunci = new Properties()
+def berkasKunci = rootProject.file('kunci/kunci.properties')
+if (berkasKunci.exists()) berkasKunci.withInputStream { kunci.load(it) }
+
+android {
+    namespace 'com.nanangmrk.kiosk'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.nanangmrk.kiosk'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
+    }
+    signingConfigs {
+        rilis {
+            if (berkasKunci.exists()) {
+                storeFile rootProject.file('kunci/rilis.p12')
+                storePassword kunci.sandi
+                keyAlias 'kiosk'
+                keyPassword kunci.sandi
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig berkasKunci.exists() ? signingConfigs.rilis : signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

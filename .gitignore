@@ -1,3 +1,10 @@
 # Database, unggahan, cadangan
 /data/
 .DS_Store
+
+# Aplikasi Android: hasil bangun dan kunci rilis
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/kunci/

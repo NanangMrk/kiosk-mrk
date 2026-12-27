@@ -81,6 +81,8 @@ cek(minta('/health') === [200, '{"ok":true}'], 'server tidak menjawab');
 cek(str_contains(minta('/dashboard')[1], 'value="buat_akun"'), 'formulir buat akun');
 $akun = ['username' => 'uji', 'baru' => 'rahasia-uji', 'ulang' => 'rahasia-uji'];
 foreach ([['username' => ' '], ['baru' => 'pendek', 'ulang' => 'pendek'], ['ulang' => 'lain']] as $salah) cek(str_contains(aksi('buat_akun', $salah + $akun), 'Belum tersimpan') && !baris('SELECT * FROM admins'), 'akun ditolak');
+minta('/dashboard', ['csrf' => csrf(), 'action' => 'buat_akun'] + $akun, ['CF-Connecting-IP: 203.0.113.7']);
+cek(!baris('SELECT * FROM admins'), 'akun pertama tidak bisa dibuat dari internet');
 cek(aksi('buat_akun', $akun) === 'Akun dibuat. Selamat datang!' && str_contains(minta('/dashboard')[1], 'Halo, uji'), 'buat akun langsung masuk');
 aksi('logout');
 cek(!str_contains(minta('/dashboard')[1], 'buat_akun') && str_contains(aksi('buat_akun', ['username' => 'penyusup'] + $akun), 'sudah pernah') && count(baris('SELECT * FROM admins')) === 1, 'akun kedua lewat dashboard ditolak');
@@ -223,6 +225,54 @@ cek($ids('tv') === [$b] && $ids('lobi-kasir-2') === [$b], 'kembali ke semua TV')
 
 // Batas percobaan login
 aksi('logout');
+$tanpaCookie = function (string $path, array $kepala, ?array $post = null) use ($port): array {
+    $c = curl_init("http://127.0.0.1:$port$path");
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_HTTPHEADER => $kepala] + ($post === null ? [] : [CURLOPT_POSTFIELDS => $post]));
+    $r = explode("\r\n\r\n", curl_exec($c), 2);
+    return [$r[0], $r[1]];
+};
+$masukApp = fn(string $pass, array $kepala = []) => $tanpaCookie('/api/masuk', $kepala, ['username' => 'uji', 'password' => $pass]);
+
+// Aplikasi HP: token menggantikan sesi, dan mati setelah logout atau ganti password
+[$kepala, $isi] = $masukApp('rahasia-baru');
+$token = json_decode($isi, true)['token'] ?? '';
+cek(strlen($token) === 64 && !str_contains($kepala, 'Set-Cookie') && !str_contains(json_encode(baris('SELECT * FROM ingat')), $token), "masuk dari aplikasi: $isi");
+cek(!json_decode($masukApp('salah')[1], true)['ok'] && !json_decode($tanpaCookie('/api/masuk', [])[1], true)['ok'], 'aplikasi dengan password salah');
+$buka = fn(string $t) => $tanpaCookie('/dashboard?hal=akun', ["Cookie: kiosk_ingat=$t"]);
+[$kepala, $isi] = $buka($token);
+cek(str_contains($isi, 'Masuk sebagai <strong>uji') && str_contains($kepala, "kiosk_ingat=$token") && preg_match('/value="(\w{64})"/', $isi, $m), 'token membuka dashboard');
+$kirimApp = fn(string $t, array $post) => $tanpaCookie('/dashboard', ["Cookie: kiosk_ingat=$t"], ['csrf' => hash_hmac('sha256', 'csrf', $t)] + $post);
+cek($m[1] === hash_hmac('sha256', 'csrf', $token), 'csrf aplikasi tetap walau sesi berganti');
+$token2 = json_decode($masukApp('rahasia-baru')[1], true)['token'];
+$kirimApp($token, ['action' => 'password', 'lama' => 'rahasia-baru', 'baru' => 'rahasia-baru', 'ulang' => 'rahasia-baru']);
+cek(str_contains($buka($token)[1], 'Masuk sebagai') && !str_contains($buka($token2)[1], 'Masuk sebagai'), 'ganti password mengeluarkan HP lain saja');
+$kirimApp($token, ['action' => 'logout']);
+[$kepala, $isi] = $buka($token);
+cek(!str_contains($isi, 'Masuk sebagai') && str_contains($kepala, 'kiosk_ingat=deleted') && !baris('SELECT * FROM ingat'), 'logout mematikan token');
+
+// Lewat Cloudflare Tunnel
+$cf = ['CF-Connecting-IP: 203.0.113.7', 'X-Forwarded-Proto: https', 'Host: kiosk.example.com'];
+$token = json_decode($masukApp('rahasia-baru', $cf)[1], true)['token'];
+[$kepala, $isi] = $tanpaCookie('/dashboard?hal=layar', [...$cf, "Cookie: kiosk_ingat=$token"]);
+cek(substr_count(strtolower($kepala), '; secure') === 2, "cookie hanya lewat https: $kepala");
+cek(!str_contains($isi, 'kiosk.example.com') && preg_match("~class=\"alamat\">http://[\d.]+:$port/tv/~", $isi), 'alamat TV tetap alamat WiFi');
+
+// Video besar dikirim bertahap
+aksi('login', ['username' => 'uji', 'password' => 'rahasia-baru']);
+$utuh = file_get_contents($h264);
+$potong = function (string $kunci, int $mulai, int $panjang, ?int $total = null) use ($utuh, $D) {
+    file_put_contents("$D/bahan/potong", substr($utuh, $mulai, $panjang));
+    return json_decode(minta('/dashboard?unggah=1', ['csrf' => csrf(), 'action' => 'unggah', 'kunci' => $kunci, 'mulai' => $mulai, 'total' => $total ?? strlen($utuh), 'file' => new CURLFile("$D/bahan/potong", 'video/mp4', 'Besar.mp4')])[1], true);
+};
+$n = count(baris('SELECT id FROM isi'));
+$kunci = str_repeat('ab', 16);
+cek($potong($kunci, 0, 9000)['ok'] && count(baris('SELECT id FROM isi')) === $n, 'bagian pertama belum disimpan sebagai isi');
+cek($potong($kunci, 9000, PHP_INT_MAX)['ok'] && baris('SELECT judul FROM isi ORDER BY id DESC')[0]['judul'] === 'Besar' && count(baris('SELECT id FROM isi')) === $n + 1, 'bagian terakhir');
+$potong($kunci, 0, 9000);
+cek(!$potong($kunci, 9500, 100)['ok'] && !$potong('../../kiosk.db', 0, 100)['ok'] && !$potong($kunci, 0, 100, 300 << 20)['ok'], 'bagian yang salah ditolak');
+cek(!glob("$D/tmp/*"), 'sisa bagian dihapus');
+aksi('logout');
+
 cek(!is_array(json_decode(minta('/dashboard?pindai=1')[1], true)), 'pindai tanpa login');
 for ($i = 0; $i < 5; $i++) aksi('login', ['username' => 'uji', 'password' => 'salah']);
 cek(str_contains(aksi('login', ['username' => 'uji', 'password' => 'rahasia-baru']), 'Terlalu banyak'), 'batas percobaan login');

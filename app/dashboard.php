@@ -4,11 +4,74 @@ const PAGES = ['beranda' => 'Beranda', 'isi' => 'Isi', 'unggah' => 'Unggah', 'la
 const SARINGAN = ['' => 'Semua', 'video' => 'Video', 'gambar' => 'Gambar', 'jadwal' => 'Terjadwal'];
 const POSISI = ['0' => 'Horizontal', '90' => 'Vertikal, diputar ke kanan (90°)', '270' => 'Vertikal, diputar ke kiri (270°)'];
 const ZONA = ['7' => 'WIB', '8' => 'WITA', '9' => 'WIT'];
+const COOKIE_INGAT = 'kiosk_ingat';
+const LAMA_INGAT = 400 * 86400; // batas terlama yang diterima browser, diperpanjang setiap dipakai
 
 // Cookie tidak dipisah per port, jadi nama dan isi sesinya dibedakan dari jam-masjid di server yang sama.
 session_name('kiosk_mrk');
-session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Strict', 'use_strict_mode' => true]);
+session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Strict', 'cookie_secure' => lewat_https(), 'use_strict_mode' => true]);
+if (!isset($_SESSION['kiosk_admin'])) pulihkan_sesi();
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+
+function lewat_https(): bool
+{
+    return ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? $_SERVER['REQUEST_SCHEME'] ?? '') === 'https';
+}
+
+/** Permintaan dari internet lewat Cloudflare Tunnel. */
+function lewat_tunnel(): bool
+{
+    return isset($_SERVER['HTTP_CF_CONNECTING_IP']);
+}
+
+/** Lewat tunnel semua pengunjung tampak berasal dari cloudflared, jadi IP aslinya diambil dari Cloudflare. */
+function ip_pengunjung(): string
+{
+    $ip = $_SERVER['REMOTE_ADDR'];
+    $asli = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+    // Hanya dipercaya dari server ini sendiri atau dari kontainer Docker-nya, supaya tidak bisa dipalsukan dari WiFi.
+    return preg_match('/^(127\.|::1$|172\.(1[6-9]|2\d|3[01])\.)/', $ip) && filter_var($asli, FILTER_VALIDATE_IP) ? $asli : $ip;
+}
+
+function cookie_ingat(string $token, int $sampai): void
+{
+    setcookie(COOKIE_INGAT, $token, ['expires' => $sampai, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict', 'secure' => lewat_https()]);
+}
+
+function token_ingat(): string
+{
+    return is_string($_COOKIE[COOKIE_INGAT] ?? null) ? $_COOKIE[COOKIE_INGAT] : '';
+}
+
+/** Aplikasi HP: sesi PHP yang habis dibuat lagi dari token, tanpa login ulang. */
+function pulihkan_sesi(): void
+{
+    $token = token_ingat();
+    if ($token === '') return;
+    $hash = hash('sha256', $token);
+    $nama = q('SELECT username FROM ingat JOIN admins ON admins.id = admin_id WHERE token = ? AND dipakai > ?', [$hash, time() - LAMA_INGAT])->fetchColumn();
+    if ($nama === false) {
+        cookie_ingat('', 1);
+        return;
+    }
+    q('UPDATE ingat SET dipakai = ? WHERE token = ?', [time(), $hash]);
+    cookie_ingat($token, time() + LAMA_INGAT);
+    $_SESSION['kiosk_admin'] = $nama;
+    // Tetap sama walau sesinya diganti, supaya formulir yang lama terbuka di aplikasi masih bisa dikirim.
+    $_SESSION['csrf'] = hash_hmac('sha256', 'csrf', $token);
+}
+
+/** Login dari aplikasi HP: password ditukar dengan token. */
+function masuk_aplikasi(): array
+{
+    if (!ada_akun()) return ['ok' => false, 'pesan' => 'Belum ada akun di server ini. Buka dashboard di browser dari WiFi yang sama, lalu buat akun.'];
+    $salah = login();
+    if ($salah !== '') return ['ok' => false, 'pesan' => $salah];
+    $token = bin2hex(random_bytes(32));
+    q('DELETE FROM ingat WHERE dipakai < ?', [time() - LAMA_INGAT]);
+    q('INSERT INTO ingat SELECT ?, id, ? FROM admins WHERE username = ?', [hash('sha256', $token), time(), $_SESSION['kiosk_admin']]);
+    return ['ok' => true, 'token' => $token, 'umur' => LAMA_INGAT];
+}
 
 function str_in(string $key, int $max = 200): string
 {
@@ -23,7 +86,7 @@ function pilihan($v, array $daftar, string $bawaan): string
 
 function login(): string
 {
-    $ip = $_SERVER['REMOTE_ADDR'];
+    $ip = ip_pengunjung();
     q('DELETE FROM login_fails WHERE at < ?', [time() - 300]);
     if (q('SELECT COUNT(*) FROM login_fails WHERE ip = ?', [$ip])->fetchColumn() >= 5) {
         return 'Terlalu banyak percobaan. Coba lagi 5 menit lagi.';
@@ -52,6 +115,7 @@ function password_baru(): string
 /** Pemasangan pertama: akun dibuat lewat dashboard, hanya selama belum ada akun sama sekali. */
 function buat_akun(): void
 {
+    if (lewat_tunnel()) throw new DomainException('akun pertama hanya bisa dibuat dari WiFi yang sama dengan server, bukan lewat internet.');
     $nama = str_in('username', 50);
     if ($nama === '') throw new DomainException('username wajib diisi.');
     $hash = password_hash(password_baru(), PASSWORD_DEFAULT);
@@ -108,18 +172,54 @@ function unggah(): void
     $tambahan = stat($f['tmp_name'])['dev'] === stat(DATA_DIR)['dev'] ? 0 : $f['size'];
     if (disk_free_space(DATA_DIR) - $tambahan < SISA_RUANG) throw new DomainException('ruang penyimpanan server hampir penuh. Hapus isi yang tidak dipakai, lalu coba lagi.');
 
-    $info = periksa_file($f['tmp_name']);
+    if (str_in('kunci') === '') simpan_unggahan($f['tmp_name'], $f['name'], $tv);
+    elseif ($utuh = sambung_bagian($f['tmp_name'])) {
+        try {
+            simpan_unggahan($utuh, $f['name'], $tv);
+        } finally {
+            unlink($utuh);
+        }
+    }
+}
+
+/** Cloudflare menolak kiriman di atas 100 MB, jadi dashboard.js mengirim video besar bertahap. Mengembalikan file utuh setelah bagian terakhir. */
+function sambung_bagian(string $bagian): ?string
+{
+    [$kunci, $mulai, $total] = [str_in('kunci'), (int) str_in('mulai'), (int) str_in('total')];
+    if (!preg_match('/^[a-f0-9]{32}$/D', $kunci)) throw new DomainException('kiriman tidak dikenal.');
+    if ($total > BATAS_VIDEO) throw new DomainException('video lebih besar dari 200 MB.');
+    $folder = DATA_DIR . '/tmp';
+    if (!is_dir($folder)) mkdir($folder, 0770, true);
+    foreach (glob("$folder/unggah-*") as $lama) if (filemtime($lama) < time() - 3600) @unlink($lama); // sisa unggahan yang terputus
+    $utuh = "$folder/unggah-$kunci";
+    if ($mulai !== (is_file($utuh) ? filesize($utuh) : 0) || $mulai + filesize($bagian) > $total) {
+        @unlink($utuh);
+        throw new DomainException('kiriman tidak utuh. Unggah lagi dari awal.');
+    }
+    $tujuan = fopen($utuh, 'ab');
+    $tersalin = stream_copy_to_stream(fopen($bagian, 'rb'), $tujuan);
+    if ($tersalin !== filesize($bagian) || !fclose($tujuan)) {
+        @unlink($utuh);
+        throw new DomainException('file tidak bisa disimpan di server.');
+    }
+    clearstatcache();
+    return filesize($utuh) === $total ? $utuh : null;
+}
+
+function simpan_unggahan(string $file, string $namaAsli, ?array $tv): void
+{
+    $info = periksa_file($file);
     $nama = bin2hex(random_bytes(16)) . ".$info[ext]";
     $thumb = bin2hex(random_bytes(16)) . '.jpg';
     $folder = DATA_DIR . '/uploads';
     try {
-        buat_thumb($f['tmp_name'], $info, "$folder/$thumb");
+        buat_thumb($file, $info, "$folder/$thumb");
         if ($info['jenis'] === 'video') {
-            simpan_video($f['tmp_name'], "$folder/$nama");
-        } elseif (!move_uploaded_file($f['tmp_name'], "$folder/$nama")) {
+            simpan_video($file, "$folder/$nama");
+        } elseif (!move_uploaded_file($file, "$folder/$nama")) {
             throw new DomainException('file tidak bisa disimpan di server.');
         }
-        $judul = mb_substr(trim(pathinfo(mb_scrub($f['name']), PATHINFO_FILENAME)), 0, 100) ?: ucfirst($info['jenis']);
+        $judul = mb_substr(trim(pathinfo(mb_scrub($namaAsli), PATHINFO_FILENAME)), 0, 100) ?: ucfirst($info['jenis']);
         ubah(function () use ($judul, $info, $nama, $thumb, $tv) {
             q('INSERT INTO isi (judul, jenis, file, thumb, durasi, urutan) SELECT ?, ?, ?, ?, ?, COALESCE(MAX(urutan), 0) + 1 FROM isi',
                 [$judul, $info['jenis'], $nama, $thumb, $info['durasi']]);
@@ -192,10 +292,11 @@ function ip_server(): ?string
 function alamat_tv(string $slug): string
 {
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    // Nginx di beberapa sistem mengirim nama server tanpa port.
     $port = (int) ($_SERVER['SERVER_PORT'] ?? 80);
+    // Dashboard yang dibuka lewat localhost atau domain internet: TV tetap memakai alamat server di WiFi.
+    if (!preg_match('/^\d+(\.\d+){3}(:\d+)?$/D', $host) || str_starts_with($host, '127.')) $host = ip_server() ?? $host;
+    // Nginx di beberapa sistem mengirim nama server tanpa port.
     if ($port !== 80 && !preg_match('/:\d+$/', $host)) $host .= ":$port";
-    if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $host, $m)) $host = (ip_server() ?? $m[1]) . ($m[2] ?? '');
     return "http://$host/tv/$slug";
 }
 
@@ -246,6 +347,8 @@ function ganti_password(): void
 {
     periksa_password_lama();
     q('UPDATE admins SET password_hash = ? WHERE username = ?', [password_hash(password_baru(), PASSWORD_DEFAULT), $_SESSION['kiosk_admin']]);
+    // HP lain yang masih masuk dengan password lama harus login lagi.
+    q('DELETE FROM ingat WHERE admin_id = (SELECT id FROM admins WHERE username = ?) AND token <> ?', [$_SESSION['kiosk_admin'], hash('sha256', token_ingat())]);
 }
 
 function handle(string $action): string
@@ -278,6 +381,14 @@ function handle(string $action): string
     }
 }
 
+if ($path === '/api/masuk') {
+    json($_SERVER['REQUEST_METHOD'] === 'POST' ? masuk_aplikasi() : ['ok' => false, 'pesan' => 'Kirim dengan POST.']);
+    // Aplikasi hanya memakai token. Tanpa cookie sesi, situs lain tidak bisa mengganti login di browser pengunjung.
+    session_destroy();
+    header_remove('Set-Cookie');
+    exit;
+}
+
 $masuk = isset($_SESSION['kiosk_admin']) && q('SELECT 1 FROM admins WHERE username = ?', [$_SESSION['kiosk_admin']])->fetchColumn();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -300,6 +411,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!$masuk) {
         $msg = 'Silakan masuk dulu.';
     } elseif ($action === 'logout') {
+        q('DELETE FROM ingat WHERE token = ?', [hash('sha256', token_ingat())]);
+        cookie_ingat('', 1);
         $_SESSION = [];
         session_regenerate_id(true);
         $msg = '';

@@ -36,7 +36,20 @@ async function kecilkan(file) {
   }
 }
 
-function kirim(file, nama, isian, maju) {
+/** Cloudflare Tunnel menolak kiriman di atas 100 MB, jadi video besar dikirim per 50 MB dan disambung lagi di server. */
+async function kirim(file, nama, isian, maju) {
+  if (file.size <= 50 * MB) return kirimSatu(file, nama, isian, maju);
+  const kunci = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  let hasil;
+  for (let mulai = 0; mulai < file.size; mulai += 50 * MB) {
+    const bagian = file.slice(mulai, mulai + 50 * MB);
+    hasil = await kirimSatu(bagian, nama, [...isian, ['kunci', kunci], ['mulai', mulai], ['total', file.size]], n => maju((mulai + n * bagian.size) / file.size));
+    if (!hasil.ok) break;
+  }
+  return hasil;
+}
+
+function kirimSatu(file, nama, isian, maju) {
   return new Promise(selesai => {
     const x = new XMLHttpRequest(), data = new FormData();
     for (const [k, v] of isian) data.append(k, v);

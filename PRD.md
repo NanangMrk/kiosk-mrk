@@ -29,7 +29,7 @@ Sistemnya mengikuti proyek `jam-masjid` (`/Applications/MAMP/htdocs/jam-masjid`)
 | Posisi horizontal atau vertikal, diatur per TV | Membagi layar menjadi beberapa bagian |
 | Video tanpa suara **[Asumsi]** | Suara |
 | Urutan, durasi gambar, dan tanggal tayang | Jadwal per jam atau per hari |
-| Satu lokasi per server | Banyak lokasi, akses lewat internet |
+| Satu lokasi per server | Banyak lokasi |
 | Login admin | Tingkatan hak akses |
 | Membuka layar otomatis saat TV menyala | Konversi video otomatis, YouTube, streaming |
 | | Teks berjalan, jam, cuaca |
@@ -384,6 +384,8 @@ Pemasang satu perintah, layanan pembuka TV, dan README.
 **Pemasang, 27 Desember 2026:** `scripts/pasang.sh` diuji GitHub Actions (`.github/workflows/pasang.yml`) di Debian 12 dan 13 serta Ubuntu 22.04 dan 24.04, di dalam kontainer dengan systemd: pasang dari nol, unggah video 190 MB, pasang ulang, listrik dicabut, dan berdampingan dengan jam-masjid. TV-nya tiruan. Belum dicoba di STB sungguhan, dan TV sungguhan belum dicoba setelah listrik padam.
 
 **Docker dan CasaOS, 27 Desember 2026, atas permintaan pemilik proyek:** `Dockerfile`, `docker-compose.yml`, dan `scripts/kontainer.sh`. Satu kontainer berisi PHP, Nginx, dan pembuka TV, dengan jaringan `host`. Konfigurasi Nginx dan PHP dipakai bersama dengan `scripts/pasang.sh`. Image diterbitkan ke `ghcr.io/nanangmrk/kiosk-mrk` setelah lulus uji di `.github/workflows/docker.yml`. Belum dicoba di CasaOS sungguhan.
+
+**Aplikasi Android dan akses internet, 27 Desember 2026, atas permintaan pemilik proyek:** `android/` membungkus dashboard dengan halaman login sendiri (link, username, password). `POST /api/masuk` menukar password dengan token yang berlaku sampai logout, ganti password, atau 400 hari tidak dipakai; database hanya menyimpan hash-nya. Untuk Cloudflare Tunnel: unggahan bertahap per 50 MB, IP pengunjung dari `CF-Connecting-IP`, alamat TV tetap IP WiFi, dan akun pertama tidak bisa dibuat dari internet. Diuji di emulator Android 13 dan 15 (`android/tes/emulator.py`). Dicoba di HP Samsung (Android 17): login, tetap masuk setelah ditutup paksa, dan unggah gambar berhasil. Belum dicoba lewat tunnel sungguhan.
 
 ### Tes otomatis
 Cukup beberapa berkas kecil tanpa pustaka tambahan, seperti di jam-masjid:

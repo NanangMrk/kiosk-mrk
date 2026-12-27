@@ -70,7 +70,7 @@ if ($path === '/') {
             AND (semua_tv OR id IN (SELECT isi_id FROM isi_tv WHERE tv_id = ?)) ORDER BY urutan, id', [hari_ini(), $tv['id']])->fetchAll();
         json(['version' => $versi, 'tz' => settings()['tz'], 'tv' => ['nama' => $tv['nama'], 'posisi' => $tv['posisi']], 'isi' => $isi]);
     }
-} elseif (rtrim($path, '/') === '/dashboard') {
+} elseif (rtrim($path, '/') === '/dashboard' || $path === '/api/masuk') {
     require dirname(__DIR__) . '/app/dashboard.php';
 } elseif ($path === '/health') {
     json(['ok' => true]);
