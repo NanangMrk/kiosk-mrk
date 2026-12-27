@@ -126,9 +126,11 @@ cek(PAKET not in adb('shell', 'dumpsys', 'activity', 'activities').split('Resume
 buka(); cari(teks='Halo, uji')
 print('tombol kembali OK')
 
-# Di Android 15, uiautomator kadang hanya membaca judul halaman setelah aplikasi disembunyikan, padahal isinya tampil.
-tutup(); buka(); cari(teks='Halo, uji')
-ketuk(teks='^Akun'); cari(teks='Ganti username')
+# Di Android 15, uiautomator kadang tidak membaca isi halaman ini walau tampil di layar. Membukanya lagi memperbarui bacaannya.
+for _ in range(3):
+    ketuk(teks='^Akun$')
+    if cari(teks='Ganti username', detik=12, wajib=False) is not None: break
+cari(teks='Ganti username')
 cari(teks='^Keluar$')
 for _ in range(4): gulir()
 foto('akun'); ketuk(teks='^Keluar$')
