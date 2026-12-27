@@ -1,6 +1,7 @@
 name: Aplikasi Android
 on:
   push:
+    branches: ['**'] # rilis memakai commit yang sudah diuji di main
     paths: ['android/**', 'app/**', 'public/**', 'migrations/**', '.github/workflows/android.yml']
 permissions:
   contents: read

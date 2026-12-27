@@ -21,6 +21,9 @@ def foto(nama):
     global nomor
     nomor += 1
     with open(f'{FOTO}/{nomor:02}-{nama}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f)
+    if nama == 'GAGAL':  # membedakan aplikasi yang tertutup sendiri dari emulator yang lambat
+        with open(f'{FOTO}/logcat.txt', 'w') as f: f.write(adb('logcat', '-d', '-b', 'main,system,events,crash'))
+        print(adb('logcat', '-d', '-b', 'crash')[-3000:])
 
 def layar():
     adb('shell', 'rm', '-f', '/sdcard/u.xml')
@@ -55,8 +58,11 @@ def isi(id, teks):
     for _ in range(4):  # papan ketik yang sedang muncul bisa menggeser kolom, sehingga ketukan meleset
         ketuk(id=id)
         adb('shell', 'input', 'keycombination', '113', '29'); adb('shell', 'input', 'keyevent', '67')
-        adb('shell', 'input', 'text', teks); time.sleep(1)
-        if len(cari(id=id).get('text')) == len(teks) and (id == 'password' or cari(id=id).get('text') == teks): return
+        adb('shell', 'input', 'text', teks)
+        for _ in range(8):  # emulator lambat menampilkan ketikan huruf demi huruf
+            isinya = cari(id=id).get('text')
+            if len(isinya) == len(teks) and (id == 'password' or isinya == teks): return
+            time.sleep(1)
     foto('GAGAL'); sys.exit(f'GAGAL: kolom {id} tidak terisi')
 
 def buka(): adb('shell', 'am', 'start', '-W', '-n', f'{PAKET}/.Utama')
