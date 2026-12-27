@@ -57,50 +57,13 @@ if [ -z "$port" ]; then
 fi
 # Pool sendiri, supaya batas unggah 200 MB tidak memengaruhi situs lain. File sementara ditaruh di disk, karena /tmp bisa berada di RAM.
 rm -f /etc/php/*/fpm/pool.d/kiosk-mrk.conf
-cat > "/etc/php/$versi/fpm/pool.d/kiosk-mrk.conf" <<EOF
-; Ditulis ulang setiap scripts/pasang.sh dijalankan.
-[kiosk-mrk]
-user = www-data
-group = www-data
-listen = /run/php/kiosk-mrk.sock
-listen.owner = www-data
-listen.group = www-data
-pm = ondemand
-pm.max_children = 8
-php_admin_value[upload_max_filesize] = 200M
-php_admin_value[post_max_size] = 210M
-php_admin_value[upload_tmp_dir] = $app/data/tmp
-EOF
+cp "$app/scripts/php-fpm.conf" "/etc/php/$versi/fpm/pool.d/kiosk-mrk.conf"
 "php-fpm$versi" -t 2>&1 || gagal "konfigurasi PHP ditolak."
 systemctl enable "php$versi-fpm"
 systemctl restart "php$versi-fpm"
 
 lama=$(cat "$nginx" 2>/dev/null || true)
-cat > "$nginx" <<EOF
-# Ditulis ulang setiap scripts/pasang.sh dijalankan. Hanya nomor port yang dipertahankan.
-server {
-    listen $port default_server;
-    root $app/public;
-    client_max_body_size 210m;
-    client_body_timeout 300s;
-
-    location /assets/ { expires 1y; }
-    # Video dilayani langsung oleh Nginx, supaya bisa dibaca sebagian dan tidak menahan PHP.
-    location ~ "^/uploads/[a-f0-9]{32}\.(png|jpg|webp|mp4)$" {
-        root $app/data;
-        expires 1y;
-        add_header X-Content-Type-Options nosniff;
-    }
-    location / { try_files \$uri /index.php?\$query_string; }
-    location = /index.php {
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME \$document_root/index.php;
-        fastcgi_pass unix:/run/php/kiosk-mrk.sock;
-        fastcgi_read_timeout 300s;
-    }
-    location ~ /\\. { deny all; }
-}
-EOF
+sed "s/@PORT@/$port/" "$app/scripts/nginx.conf" > "$nginx"
 if ! nginx -t; then
     if [ -n "$lama" ]; then printf '%s\n' "$lama" > "$nginx"; else rm "$nginx"; fi
     gagal "konfigurasi Nginx ditolak."

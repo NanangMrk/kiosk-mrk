@@ -1,0 +1,47 @@
+# Untuk CasaOS (App Store > Custom Install > Import) dan Docker biasa (docker compose up -d).
+name: kiosk-mrk
+services:
+  kiosk-mrk:
+    image: ghcr.io/nanangmrk/kiosk-mrk:latest
+    container_name: kiosk-mrk
+    # Wajib host: server mencari TV dan membuka layarnya langsung di WiFi yang sama.
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "8001" # kalau diganti, ganti juga port_map di bawah
+    volumes:
+      - type: bind
+        source: /DATA/AppData/kiosk-mrk/data
+        target: /var/www/kiosk-mrk/data
+        bind:
+          create_host_path: true
+    x-casaos:
+      envs:
+        - container: PORT
+          description:
+            en_US: Port dashboard dan layar TV
+      volumes:
+        - container: /var/www/kiosk-mrk/data
+          description:
+            en_US: Akun, isi, dan daftar TV
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: kiosk-mrk
+  author: NanangMrk
+  developer: NanangMrk
+  category: Media
+  icon: https://raw.githubusercontent.com/NanangMrk/kiosk-mrk/main/docs/ikon.png
+  title:
+    en_US: Kiosk MRK
+  tagline:
+    en_US: Video dan gambar di TV lewat WiFi
+  description:
+    en_US: Menampilkan video dan gambar di TV Android lewat WiFi. Isinya diatur dari HP atau komputer, dan TV membuka layarnya sendiri saat dinyalakan.
+  tips:
+    before_install:
+      en_US: Setelah terpasang, segera buka aplikasinya dan buat username serta password.
+  scheme: http
+  index: /dashboard
+  port_map: "8001"

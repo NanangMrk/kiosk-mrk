@@ -383,6 +383,8 @@ Pemasang satu perintah, layanan pembuka TV, dan README.
 
 **Pemasang, 27 Desember 2026:** `scripts/pasang.sh` diuji GitHub Actions (`.github/workflows/pasang.yml`) di Debian 12 dan 13 serta Ubuntu 22.04 dan 24.04, di dalam kontainer dengan systemd: pasang dari nol, unggah video 190 MB, pasang ulang, listrik dicabut, dan berdampingan dengan jam-masjid. TV-nya tiruan. Belum dicoba di STB sungguhan, dan TV sungguhan belum dicoba setelah listrik padam.
 
+**Docker dan CasaOS, 27 Desember 2026, atas permintaan pemilik proyek:** `Dockerfile`, `docker-compose.yml`, dan `scripts/kontainer.sh`. Satu kontainer berisi PHP, Nginx, dan pembuka TV, dengan jaringan `host`. Konfigurasi Nginx dan PHP dipakai bersama dengan `scripts/pasang.sh`. Image diterbitkan ke `ghcr.io/nanangmrk/kiosk-mrk` setelah lulus uji di `.github/workflows/docker.yml`. Belum dicoba di CasaOS sungguhan.
+
 ### Tes otomatis
 Cukup beberapa berkas kecil tanpa pustaka tambahan, seperti di jam-masjid:
 - penyaringan tanggal tayang dan pemilihan isi berikutnya, termasuk daftar kosong dan satu isi

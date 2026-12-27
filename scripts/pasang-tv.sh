@@ -12,18 +12,8 @@ pemilik=$(stat -c %U "$app/data/kiosk.db")
 
 command -v adb >/dev/null || { apt-get update && apt-get install -y adb; }
 
-apk="$app/data/tvbro.apk"
-sha=4e610697825f57b468c5da13a66b9473411d0a39282d2cf4759ca475613de510
-if ! echo "$sha  $apk" | sha256sum -c --status 2>/dev/null; then
-    url=https://github.com/truefedex/tv-bro/releases/download/v3.2.0/tvbro-3.2.0-generic-geckoExcluded.apk
-    if { curl -fL -o "$apk.unduh" "$url" || wget -O "$apk.unduh" "$url"; } && echo "$sha  $apk.unduh" | sha256sum -c --status; then
-        mv "$apk.unduh" "$apk"
-        chown "$pemilik" "$apk"
-    else
-        rm -f "$apk.unduh"
-        echo "Peringatan: TV Bro gagal diunduh. TV yang belum punya TV Bro belum bisa membuka layar, jalankan skrip ini lagi nanti."
-    fi
-fi
+sh "$app/scripts/unduh-tvbro.sh" "$app/data/tvbro.apk"
+[ ! -f "$app/data/tvbro.apk" ] || chown "$pemilik" "$app/data/tvbro.apk"
 
 cat > /etc/systemd/system/kiosk-mrk-tv.service <<EOF
 [Unit]

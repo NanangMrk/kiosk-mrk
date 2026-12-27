@@ -38,6 +38,36 @@ sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/NanangMrk/kiosk-mrk
 
 Bisa dipasang di server yang sama dengan [Jam Masjid](https://github.com/NanangMrk/jam-masjid-mrk). Satu TV hanya boleh didaftarkan di salah satunya. Port yang dipakai 8001, atau nomor kosong berikutnya.
 
+## Pasang di CasaOS
+
+Untuk CasaOS di mesin Linux dengan prosesor `amd64` atau `arm64`. Kalau program ini sudah dipasang lewat skrip di atas, pakai salah satu saja.
+
+**1.** Buka **App Store**, tekan **Custom Install**, lalu **Import**.
+
+**2.** Salin seluruh isi [docker-compose.yml](https://raw.githubusercontent.com/NanangMrk/kiosk-mrk/main/docker-compose.yml) ke tab **Docker Compose**, tekan **Submit**, lalu **Install**.
+
+**3.** Buka **Kiosk MRK** dari halaman utama CasaOS dan **langsung buat username dan password**. Selama belum ada akun, siapa pun di WiFi yang sama bisa membuatnya lebih dulu.
+
+**4.** Kunci IP server di router, lalu tambahkan TV di menu **Layar**. Saat TV bertanya soal debugging, centang **Selalu izinkan** dan tekan **Izinkan**.
+
+Jangan mengubah jaringan dari `host`, karena pencarian TV dan pembuka layar tidak berjalan di jaringan `bridge`. Kalau port 8001 sudah dipakai, ganti `PORT` dan `port_map` di compose.
+
+### Docker tanpa CasaOS
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/NanangMrk/kiosk-mrk/main/docker-compose.yml
+sudo docker compose up -d
+```
+
+Dashboard ada di `http://<IP server>:8001/dashboard`. Hanya untuk Docker di Linux; Docker Desktop di Mac dan Windows tidak terhubung langsung ke WiFi.
+
+| Keperluan | Caranya |
+|---|---|
+| Memperbarui program | `sudo docker compose pull && sudo docker compose up -d` di folder berisi `docker-compose.yml` |
+| Lupa password atau tambah akun | `sudo docker exec -it -u www-data kiosk-mrk php scripts/admin.php` |
+| Mencadangkan data | Salin folder `/DATA/AppData/kiosk-mrk/data` |
+| Melihat catatan | `sudo docker logs -f kiosk-mrk` |
+
 ## Coba di komputer
 
 Butuh PHP 8.1 ke atas dan `ffmpeg`. Untuk membuka layar di TV, juga `adb`.

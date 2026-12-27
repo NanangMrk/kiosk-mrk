@@ -1,0 +1,113 @@
+name: Docker
+on:
+  push:
+    paths: ['scripts/**', 'app/**', 'migrations/**', 'public/**', 'Dockerfile', '.dockerignore', 'docker-compose.yml', '.github/workflows/docker.yml']
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/nanangmrk/kiosk-mrk
+jobs:
+  uji:
+    strategy:
+      fail-fast: false
+      matrix:
+        mesin: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.mesin }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t $IMAGE:latest . && docker images $IMAGE
+      - name: Jalankan compose, buat akun, unggah video besar
+        run: |
+          cat > /tmp/alat.sh <<'EOF'
+          set -e
+          export ip=$(ip -4 route get 192.0.2.1 | sed -nE 's/.* src ([0-9.]+).*/\1/p')
+          u=http://$ip:8001; c=/tmp/kue
+          compose() { docker compose -f docker-compose.yml -f /tmp/uji.yml "$@"; }
+          sehat() { for i in $(seq 30); do curl -fsS $u/health 2>/dev/null && return; sleep 1; done; echo "GAGAL: server tidak menjawab"; docker logs --tail 40 kiosk-mrk; exit 1; }
+          csrf() { curl -fsS -b $c -c $c "$u/dashboard?hal=unggah" | grep -o 'name="csrf" value="[^"]*' | head -1 | cut -d'"' -f4; }
+          masuk() { rm -f $c; curl -fsS -b $c -c $c -o /dev/null -d action=login -d "csrf=$(csrf)" -d username=uji -d password=rahasia-uji $u/dashboard; curl -fsS -b $c "$u/dashboard?hal=akun" | grep -q '<title>Akun '; }
+          tanya() { docker exec -u www-data kiosk-mrk php -r "require 'app/db.php'; $1"; }
+          dibuka() { grep -c "am start .*-d 'http://$ip:8001/tv/uji' -p com.phlox.tvwebbrowser" /tmp/tv/adb.log || true; }
+          tunggu() { for i in $(seq 40); do [ "$(dibuka)" -ge "$1" ] && return; sleep 1; done; echo "GAGAL: layar dibuka $(dibuka) kali, harusnya $1"; cat /tmp/tv/adb.log; docker logs --tail 40 kiosk-mrk; exit 1; }
+          EOF
+          # TV tiruan: port 5555 terbuka, dan adb palsu mencatat perintah yang diterima TV.
+          mkdir -p /tmp/tv/www
+          printf '%s\n' '#!/bin/sh' 'echo "$*" >> /tv/adb.log' 'case "$*" in *dumpsys*) echo "mWakefulness=$(cat /tv/layar)";; *"pm path"*) [ ! -e /tv/terpasang ] || echo package:/x;; *" install "*) touch /tv/terpasang;; *"am start"*) echo "Starting: Intent";; esac' > /tmp/tv/adb
+          chmod +x /tmp/tv/adb; touch /tmp/tv/adb.log; echo Awake > /tmp/tv/layar; chmod -R 777 /tmp/tv
+          printf 'services:\n  kiosk-mrk:\n    environment: { ADB: /tv/adb }\n    volumes: ["/tmp/tv:/tv"]\n' > /tmp/uji.yml
+          . /tmp/alat.sh
+          docker compose config -q
+          compose up -d --pull never; sehat
+          docker exec -u www-data -e HOME=/tmp kiosk-mrk adb version
+          for x in /data/kiosk.db /uploads/../kiosk.db /uploads/kiosk.db /.user.ini; do [[ "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' $u$x)" =~ ^40 ]]; done
+          curl -fsS -b $c -c $c -o /dev/null -d action=buat_akun -d "csrf=$(csrf)" -d username=uji -d baru=rahasia-uji -d ulang=rahasia-uji $u/dashboard
+          masuk
+          docker exec kiosk-mrk ffmpeg -nostdin -v error -y -f lavfi -i testsrc2=s=640x360:d=3:r=10 -c:v libx264 -pix_fmt yuv420p /tmp/v.mp4
+          docker cp kiosk-mrk:/tmp/v.mp4 /tmp/v.mp4
+          php -r 'echo pack("N", 190 << 20), "free";' >> /tmp/v.mp4; head -c $(( (190 << 20) - 8 )) /dev/zero >> /tmp/v.mp4
+          curl -fsS -b $c -c $c -F "csrf=$(csrf)" -F action=unggah -F 'file=@/tmp/v.mp4;type=video/mp4' "$u/dashboard?unggah=1" | tee /tmp/h; grep -q '"ok":true' /tmp/h
+          f=$(tanya 'echo semua_isi()[0]["file"];')
+          curl -fsS -D /tmp/k -o /tmp/potong -H 'Range: bytes=0-99' "$u/uploads/$f"; grep -q 206 /tmp/k; grep -qi 'content-type: video/mp4' /tmp/k; [ "$(stat -c %s /tmp/potong)" = 100 ]
+          [ -z "$(docker exec kiosk-mrk ls data/tmp)" ]
+      - name: Tambah TV, lalu TV mati dan menyala
+        run: |
+          . /tmp/alat.sh
+          (cd /tmp/tv/www && nohup python3 -m http.server 5555 >/dev/null 2>&1 &)
+          for i in $(seq 30); do docker exec kiosk-mrk test -s data/tvbro.apk && break; sleep 1; done
+          curl -fsS -b $c "$u/dashboard?pindai=1" | tee /tmp/h; grep -q '\[' /tmp/h
+          curl -fsS -b $c -c $c -o /dev/null -d action=tv_simpan -d "csrf=$(csrf)" -d nama=Uji -d "ip=$ip" -d posisi=90 $u/dashboard
+          tunggu 1; grep -q ' install ' /tmp/tv/adb.log
+          echo Asleep > /tmp/tv/layar; sleep 6; echo Awake > /tmp/tv/layar; tunggu 2
+      - name: Kunci adb asli tetap sama setelah kontainer dibuat ulang
+        run: |
+          . /tmp/alat.sh
+          compose stop
+          docker compose up -d --pull never; sehat # tanpa adb palsu
+          sudo test -d /DATA/AppData/kiosk-mrk/data
+          for i in $(seq 30); do sudo test -s /DATA/AppData/kiosk-mrk/data/adb/.android/adbkey && break; sleep 1; done
+          sudo sha256sum /DATA/AppData/kiosk-mrk/data/adb/.android/adbkey | tee /tmp/kunci
+          docker compose down; docker compose up -d --pull never; sehat; sleep 8
+          sudo sha256sum -c /tmp/kunci
+      - name: Alamat lama dibetulkan, data tetap ada
+        run: |
+          . /tmp/alat.sh
+          tanya 'q("UPDATE tv SET alamat = ?", ["http://1.2.3.4:8001/tv/uji"]);'
+          truncate -s 0 /tmp/tv/adb.log
+          compose down; compose up -d --pull never; sehat; masuk
+          tunggu 1
+          tanya '$t = semua_tv(); $i = semua_isi(); echo $t[0]["alamat"]; exit(count($t) === 1 && count($i) === 1 && is_file(DATA_DIR . "/uploads/" . $i[0]["file"]) ? 0 : 1);' | grep -q "http://$ip:8001/tv/uji"
+      - name: Nginx atau PHP mati, kontainer menyala lagi sendiri
+        run: |
+          . /tmp/alat.sh
+          for p in nginx php-fpm; do
+            n=$(docker inspect -f '{{.RestartCount}}' kiosk-mrk)
+            docker exec kiosk-mrk sh -c "kill -9 \$(pgrep -o $p)"
+            for i in $(seq 20); do [ "$(docker inspect -f '{{.RestartCount}}' kiosk-mrk)" -gt "$n" ] && break; sleep 1; done
+            [ "$(docker inspect -f '{{.RestartCount}}' kiosk-mrk)" -gt "$n" ]; sleep 2; sehat; masuk
+          done
+          time docker stop kiosk-mrk
+      - name: Port lain
+        run: |
+          . /tmp/alat.sh
+          sed 's/8001/8055/' docker-compose.yml > /tmp/lain.yml
+          docker compose -f /tmp/lain.yml up -d --pull never; u=http://$ip:8055; sehat; masuk
+          tanya 'echo semua_tv()[0]["alamat"];' | grep -q "http://$ip:8055/tv/uji"
+      - if: failure()
+        run: docker logs --tail 80 kiosk-mrk
+  terbitkan:
+    needs: uji
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: |
+          docker buildx build --platform linux/amd64,linux/arm64 --push -t $IMAGE:latest -t $IMAGE:${GITHUB_SHA::7} \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} .
