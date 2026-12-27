@@ -130,6 +130,7 @@ print('tombol kembali OK')
 for _ in range(3):
     ketuk(teks='^Akun$')
     if cari(teks='Ganti username', detik=12, wajib=False) is not None: break
+    tutup(); buka(); cari(teks='Halo, uji') # menu pun bisa ikut tidak terbaca, jadi aplikasinya yang dibuka ulang
 cari(teks='Ganti username')
 cari(teks='^Keluar$')
 for _ in range(4): gulir()
