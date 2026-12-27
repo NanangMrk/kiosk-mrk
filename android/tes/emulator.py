@@ -87,6 +87,8 @@ with open('/tmp/promo.mp4', 'ab') as f: f.write((60 << 20).to_bytes(4, 'big') + 
 adb('push', '/tmp/promo.mp4', '/sdcard/Download/promo.mp4')
 adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary')
 
+# Layanan Google suka memulai ulang dirinya, dan Android ikut menutup aplikasi yang sedang memakai font darinya. Uji ini tidak membutuhkannya.
+print(adb('shell', 'pm', 'disable-user', '--user', '0', 'com.google.android.gms'))
 # Sesaat setelah emulator menyala, layanan Google memulai ulang dirinya dan Android ikut menutup aplikasi yang memakainya.
 try: subprocess.run(['adb', 'shell', 'am', 'wait-for-broadcast-idle'], capture_output=True, timeout=180)
 except subprocess.TimeoutExpired: print('emulator masih sibuk setelah 3 menit')
