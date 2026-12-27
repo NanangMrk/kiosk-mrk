@@ -89,6 +89,9 @@ with open('/tmp/promo.mp4', 'ab') as f: f.write((60 << 20).to_bytes(4, 'big') + 
 adb('push', '/tmp/promo.mp4', '/sdcard/Download/promo.mp4')
 adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary')
 
+# Sesaat setelah emulator menyala, layanan Google memulai ulang dirinya dan Android ikut menutup aplikasi yang memakainya.
+try: subprocess.run(['adb', 'shell', 'am', 'wait-for-broadcast-idle'], capture_output=True, timeout=180)
+except subprocess.TimeoutExpired: print('emulator masih sibuk setelah 3 menit')
 server(); buka(); cari(id='masuk'); foto('login')
 isi('link', 'http://kiosk.contoh.com'); isi('username', 'uji'); isi('password', 'salah'); ketuk(id='masuk')
 cari(teks='harus memakai https'); foto('http-internet')
