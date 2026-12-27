@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs>
+<linearGradient id="h" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#8CE3C4"/><stop offset="1" stop-color="#2A9E7D"/></linearGradient>
+<linearGradient id="t" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#38A98A"/><stop offset="1" stop-color="#0F7560"/></linearGradient>
+<linearGradient id="o" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#FFD07A"/><stop offset="1" stop-color="#F08C1C"/></linearGradient>
+<linearGradient id="p" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9EBE4"/></linearGradient>
+<linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs><path d="M14 80c0-19 14-28 34-28s34 9 34 28q0 4-4 4H18q-4 0-4-4z" fill="#167A62" transform="translate(0 4)"/><path d="M14 80c0-19 14-28 34-28s34 9 34 28q0 4-4 4H18q-4 0-4-4z" fill="url(#h)"/><path d="M24 66q8-10 24-10t24 10q-10-5-24-5t-24 5z" fill="url(#k)"/><circle cx="48" cy="30" r="20" fill="#C2650B" transform="translate(0 4)"/><circle cx="48" cy="30" r="20" fill="url(#o)"/><ellipse cx="42" cy="19" rx="10" ry="5" fill="url(#k)" transform="rotate(-20 42 19)"/></svg>

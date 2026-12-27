@@ -1,0 +1,15 @@
+@font-face { font-family: Jakarta; src: url(fonts/plus-jakarta-sans.woff2) format('woff2'); font-weight: 200 800 }
+html, body { height: 100%; margin: 0; background: #000; overflow: hidden; cursor: none }
+[hidden] { display: none !important }
+#wadah { position: absolute; top: 50%; left: 50%; width: 100vw; height: 100vh; transform: translate(-50%, -50%); overflow: hidden; color: #fff; font-family: Jakarta, sans-serif }
+#wadah.p90, #wadah.p270 { width: 100vh; height: 100vw }
+#wadah.p90 { transform: translate(-50%, -50%) rotate(90deg) }
+#wadah.p270 { transform: translate(-50%, -50%) rotate(270deg) }
+#isi > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; opacity: 0 }
+#isi > .tampil { opacity: 1; transition: opacity .6s }
+#cadangan { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6vmin; box-sizing: border-box; background: linear-gradient(135deg, #0B5F50, #12806A); text-align: center }
+#cadangan h1 { margin: 0; font-size: 11vmin; font-weight: 800 }
+#cadangan p { margin: 2vmin 0 0; font-size: 4vmin }
+#cadangan a { color: #fff }
+#status { position: absolute; right: 2vmin; bottom: 2vmin; margin: 0; padding: .4em .9em; border-radius: 1em; background: rgba(0, 0, 0, .65); font-size: 2.2vmin }
+.pilih-tv, .pilih-tv body { cursor: auto; overflow: auto }

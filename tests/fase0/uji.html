@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Uji TV Kiosk MRK</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
+#wadah { position: absolute; top: 50%; left: 50%; width: 100vw; height: 100vh; transform: translate(-50%, -50%) }
+#wadah.p90, #wadah.p270 { width: 100vh; height: 100vw }
+#wadah.p90 { transform: translate(-50%, -50%) rotate(90deg) }
+#wadah.p270 { transform: translate(-50%, -50%) rotate(270deg) }
+video, img { position: absolute; width: 100%; height: 100%; object-fit: contain }
+#info { position: absolute; top: 3%; left: 3%; right: 3%; padding: .7em 1em; background: rgba(0, 0, 0, .8); color: #fff; font: 2.6vmin/1.5 sans-serif; white-space: pre-line }
+[hidden] { display: none }
+</style>
+<div id="wadah"><video id="v" muted playsinline autoplay></video><img id="g" alt="" hidden><div id="info"></div></div>
+<script>
+// Sintaks sengaja lama (tanpa ?. dan ??) karena WebView TV bisa tertinggal beberapa tahun.
+const $ = id => document.getElementById(id), v = $('v'), g = $('g')
+const param = new URLSearchParams(location.search)
+const menit = +param.get('menit') || 10 // ?menit=0.2 untuk mencoba cepat; ?ulang untuk mulai dari awal
+const tunggu = ms => new Promise(r => setTimeout(r, ms))
+const info = t => { $('info').textContent = t }
+const baca = (k, bawaan) => { try { return JSON.parse(localStorage.getItem(k)) || bawaan } catch (e) { return bawaan } }
+const tulis = (k, isi) => localStorage.setItem(k, JSON.stringify(isi))
+
+const batas = (janji, ms) => Promise.race([janji, tunggu(ms).then(() => { throw new Error('waktu habis') })])
+const hidup = () => batas(fetch('/health', { cache: 'no-store' }), 4000).then(r => r.ok, () => false)
+
+// Hasil disimpan dulu di TV, karena sebagian uji berjalan saat server mati.
+async function catat(uji, isi) {
+  tulis('antre', baca('antre', []).concat([Object.assign({ uji, waktu: new Date().toISOString() }, isi)]))
+  await kirim()
+}
+let mengirim = false
+async function kirim() {
+  if (mengirim) return
+  mengirim = true
+  try {
+    for (let a = baca('antre', []); a.length; a = baca('antre', [])) {
+      const r = await batas(fetch('/lapor', { method: 'POST', body: JSON.stringify(a[0]) }), 5000)
+      if (!r.ok) break
+      tulis('antre', baca('antre', []).slice(1))
+    }
+  } catch (e) {} // server mati: dikirim nanti
+  mengirim = false
+}
+
+function posisi(p) { $('wadah').className = 'p' + p }
+
+async function putar(file, ulang) {
+  g.hidden = true
+  v.hidden = false
+  v.loop = ulang
+  v.src = file
+  try { await batas(v.play(), 15000); return 'ya' } catch (e) { return 'tidak: ' + e.name + ' ' + e.message }
+}
+
+async function ujiPutar(p, file, lama) {
+  posisi(p)
+  const otomatis = await putar(file, true)
+  const mulai = performance.now()
+  let bingkai = 0, jalan = true, terakhir = mulai, posisiLama = -1, macet = 0, jedaTerlama = 0, jedaLayar = 0, layarLalu = mulai
+  const hitung = t => {
+    bingkai++
+    jedaLayar = Math.max(jedaLayar, t - layarLalu)
+    layarLalu = t
+    if (jalan) requestAnimationFrame(hitung)
+  }
+  requestAnimationFrame(hitung)
+  while (performance.now() - mulai < lama) {
+    await tunggu(250)
+    const kini = performance.now()
+    if (v.currentTime !== posisiLama) { posisiLama = v.currentTime; terakhir = kini }
+    else if (kini - terakhir > 1000) macet += .25
+    jedaTerlama = Math.max(jedaTerlama, kini - terakhir)
+    const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {}
+    info('Posisi ' + p + '°, sisa ' + Math.ceil((lama - kini + mulai) / 1000) + ' detik\nPutar otomatis: ' + otomatis
+      + '\nGambar hilang: ' + q.droppedVideoFrames + ' dari ' + q.totalVideoFrames + ', detik macet: ' + macet
+      + '\nPerhatikan: apakah gerakannya mulus?')
+  }
+  jalan = false
+  const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {}
+  await catat('putar', {
+    posisi: p, detik: Math.round(lama / 1000), otomatis, bingkai_hilang: q.droppedVideoFrames, bingkai_total: q.totalVideoFrames,
+    detik_macet: macet, jeda_video_terlama_ms: Math.round(jedaTerlama), layar_fps: Math.round(bingkai / (performance.now() - mulai) * 1000), jeda_layar_terlama_ms: Math.round(jedaLayar),
+  })
+}
+
+// Gambar dan video dimuat lagi dari alamat yang sama; video harus sampai habis supaya simpanan sebagian tidak dianggap berhasil.
+async function ujiSimpanan(uji) {
+  posisi(0)
+  info('Server mati. Menguji gambar...')
+  const gambar = await batas(new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = 'gambar.jpg' }), 15000).catch(() => false)
+  v.hidden = true
+  g.hidden = false
+  g.src = 'gambar.jpg'
+  await tunggu(3000)
+  info('Server mati. Menguji video sampai habis, sekitar 30 detik...')
+  let video = false
+  const habis = new Promise(r => { v.onended = () => r(true); v.onerror = () => r(false) })
+  if (await putar('horizontal.mp4', false) === 'ya') video = await batas(habis, 60000).catch(() => false)
+  const sampai = Math.round(v.currentTime)
+  v.onended = v.onerror = null
+  if (await hidup()) return null // server menyala di tengah uji, hasilnya tidak berlaku
+  await catat(uji, { gambar, video, video_sampai_detik: sampai })
+  return 'Gambar: ' + (gambar ? 'tetap tampil' : 'hilang') + '. Video: ' + (video ? 'tetap utuh' : 'berhenti di detik ' + sampai) + '.\n'
+}
+
+async function tungguMati() {
+  for (let gagal = 0; gagal < 2; await tunggu(3000)) gagal = await hidup() ? 0 : gagal + 1
+}
+async function tungguHidup() {
+  while (!await hidup()) await tunggu(3000)
+}
+
+async function mulai() {
+  if (param.has('ulang')) { localStorage.clear(); history.replaceState(null, '', location.pathname + (param.has('menit') ? '?menit=' + menit : '')) }
+  if (!baca('putar_selesai', false)) {
+    await catat('perangkat', { ua: navigator.userAgent, layar: innerWidth + 'x' + innerHeight, dpr: devicePixelRatio })
+    await ujiPutar(0, 'horizontal.mp4', menit * 6000)
+    await ujiPutar(90, 'vertikal.mp4', menit * 60000)
+    await ujiPutar(270, 'vertikal.mp4', menit * 60000)
+    tulis('putar_selesai', true)
+  }
+  const dibukaSaatMati = !await hidup()
+  if (!dibukaSaatMati) {
+    posisi(0)
+    new Image().src = 'gambar.jpg'
+    await putar('horizontal.mp4', true)
+    info('Uji putar selesai.\nTunggu 1 menit, lalu matikan server (Ctrl+C di komputer).')
+    await tungguMati()
+  }
+  const hasil = await ujiSimpanan(dibukaSaatMati ? 'dibuka_saat_mati' : 'mati_saat_terbuka')
+  if (hasil === null) return location.reload()
+  info(hasil + (dibukaSaatMati
+    ? 'Uji selesai. Nyalakan server lagi supaya hasilnya terkirim.'
+    : 'Sekarang tutup browser TV dan buka lagi alamat ini, server tetap mati.\nKalau yang muncul halaman error, catat itu.'))
+  await tungguHidup()
+  await kirim()
+  info(hasil + (dibukaSaatMati ? 'Semua hasil sudah terkirim. Selesai.' : 'Server menyala lagi dan hasil terkirim.\nUji "dibuka saat server mati" belum dikerjakan.'))
+}
+mulai().catch(e => { info('Uji gagal: ' + e.message); catat('gagal', { pesan: String(e) }) })
+</script>
+</html>
